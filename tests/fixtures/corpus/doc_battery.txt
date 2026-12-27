@@ -1,0 +1,5 @@
+Laptop Battery Maintenance Guide
+
+If a laptop loses power rapidly after unplugging or stops recharging beyond 40 percent, inspect the battery health diagnostics first.
+Degraded lithium-ion cells require laptop battery replacement when maximum charge capacity drops below 60 percent of the factory rating.
+Confirm the AC power adapter supplies the rated wattage before replacing the internal pack.

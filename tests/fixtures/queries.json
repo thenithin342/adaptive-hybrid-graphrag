@@ -1,0 +1,30 @@
+[
+  {
+    "query_id": "Q1",
+    "query": "What causes error E-1047?",
+    "query_type": "exact",
+    "expected_sources": ["doc_errors.md"],
+    "notes": "Exact error identifier lookup; tests lexical precision over E-2091."
+  },
+  {
+    "query_id": "Q2",
+    "query": "Why will my notebook not hold a charge?",
+    "query_type": "semantic",
+    "expected_sources": ["doc_battery.txt"],
+    "notes": "Paraphrase avoiding exact terms 'laptop' and 'battery'."
+  },
+  {
+    "query_id": "Q3",
+    "query": "Which department owns the product developed by Rahul's team?",
+    "query_type": "multi_hop",
+    "expected_sources": ["doc_org_graph.md"],
+    "notes": "Three-hop chain: Rahul -> Team Alpha -> Product Orion -> Robotics Department."
+  },
+  {
+    "query_id": "Q4",
+    "query": "What is the warranty period for Product Zephyr?",
+    "query_type": "unanswerable",
+    "expected_sources": [],
+    "notes": "Entity absent from corpus; system must abstain."
+  }
+]

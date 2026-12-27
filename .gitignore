@@ -1,0 +1,28 @@
+# Secrets and Python environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Data and generated state
+data/
+artifacts/
+models/
+*.faiss
+*.sqlite*
+*.db
+# Build and editor artifacts
+dist/
+build/
+*.egg-info/
+.DS_Store
+Thumbs.db
+~$*.docx
+.qodo/

@@ -25,7 +25,7 @@ Define small typed interfaces for Chunk, Entity, Edge, Candidate, RetrievalTrace
 
 ## 4. Ordered milestones and acceptance criteria
 - [x] M0: inspect laptop, Python, Git, disk, RAM and permitted dependencies. Create minimal venv/project metadata and tiny deterministic corpus. Document setup and reproducible commands. No GPU dependency.
-- [ ] M1: implement parsing, chunking, metadata and BM25; exact-code and paraphrase test cases; dense CPU retrieval; fixed hybrid RRF. Tests confirm ranks, missing candidates, IDs, deterministic behavior and update handling.
+- [x] M1: implement parsing, chunking, metadata and BM25; exact-code and paraphrase test cases; dense CPU retrieval; fixed hybrid RRF. Tests confirm ranks, missing candidates, IDs, deterministic behavior and update handling.
 - [ ] M2: build extracted entity graph and provenance; implement entity linking and bounded search. Three-hop fixture retrieves all required source chunks; tests cover cycles, no-match, ambiguous aliases, spurious edges and expansion budgets.
 - [ ] M3: implement configurable rule router, evidence checker, escalation and abstention. Tests cover exact, paraphrase, complex, wrong initial route, budget exhaustion and missing/contradictory evidence. Add optional trained router only after baseline data exists.
 - [ ] M4: add LLM adapter, citation-grounded answer prompt, mock generation, source/citation validation and optional FastAPI endpoint. No provider-specific lock-in. Ensure failure, timeout and unavailable API behavior is explicit.

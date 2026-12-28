@@ -8,16 +8,34 @@ version = "0.1.0"
 description = "CPU-first, budget-aware Adaptive Hybrid GraphRAG retrieval engine."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "beautifulsoup4==4.15.0",
+    "numpy==2.5.5",
+]
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=8.3,<9.0",
+embeddings = [
+    "torch==2.16.0+cpu",
+    "transformers==5.27.1",
 ]
+dev = [
+    "pytest==8.4.2",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -q"
+addopts = "-ra -q -m 'not integration'"
+markers = [
+    "integration: tests requiring network access or pretrained model downloads (CPU-only)",
+]

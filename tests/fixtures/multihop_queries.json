@@ -1,0 +1,37 @@
+[
+  {
+    "query_id": "MH1",
+    "query": "Which division owns the system developed by Elena's team?",
+    "query_type": "multi_hop_3",
+    "expected_sources": ["hop1_leaders.md", "hop2_products.md", "hop3_owners.md"],
+    "notes": "Cross-document 3-hop chain with past-department distractor in hop1_leaders.md."
+  },
+  {
+    "query_id": "MH2",
+    "query": "Which division owns the system developed by Marcus's team?",
+    "query_type": "multi_hop_3",
+    "expected_sources": ["hop1_leaders.md", "hop2_products.md", "hop3_owners.md"],
+    "notes": "Second cross-document 3-hop chain to test generalization without hardcoded names."
+  },
+  {
+    "query_id": "MH3",
+    "query": "Where is the dependency store used by Gateway Service located?",
+    "query_type": "multi_hop_3",
+    "expected_sources": ["incident_deps.md"],
+    "notes": "Dependency chain Gateway Service -> Auth Module -> Token Store -> Frankfurt Region."
+  },
+  {
+    "query_id": "MH4",
+    "query": "Who developed System Helios?",
+    "query_type": "inverse_1hop",
+    "expected_sources": ["hop2_products.md"],
+    "notes": "Tests bidirectional traversal over DEVELOPED edge."
+  },
+  {
+    "query_id": "MH5",
+    "query": "Which division owns Product Zephyr?",
+    "query_type": "unanswerable",
+    "expected_sources": [],
+    "notes": "Entity absent from graph; must return empty list."
+  }
+]

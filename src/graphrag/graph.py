@@ -298,6 +298,8 @@ class KnowledgeGraph:
         self._chunk_to_doc: dict[str, str] = {}
         # chunk_id -> doc_version (when provided)
         self._chunk_versions: dict[str, int] = {}
+        # chunk_id -> set of (src, dst, relation) edge keys for O(|candidate_edges|) lookup
+        self._chunk_to_edges: dict[str, set[tuple[str, str, str]]] = {}
 
     @property
     def node_count(self) -> int:
@@ -443,6 +445,9 @@ class KnowledgeGraph:
                 source_chunk_ids=tuple(sorted(chunk_set)),
                 confidence=float(confidence),
             )
+        edge_key = (source_entity_id, target_entity_id, relation)
+        for cid in chunk_set:
+            self._chunk_to_edges.setdefault(cid, set()).add(edge_key)
 
     def get_entity(self, entity_id: str) -> Entity | None:
         if entity_id not in self.graph:
@@ -468,6 +473,27 @@ class KnowledgeGraph:
                 )
             )
         edges.sort(key=lambda e: (e.source_entity_id, e.relation, e.target_entity_id))
+        return edges
+
+    def edges_for_chunks(self, chunk_ids: Sequence[str] | set[str]) -> list[Edge]:
+        """Return only edges backed by the given chunk IDs (avoids full graph scan)."""
+        edge_keys: set[tuple[str, str, str]] = set()
+        for cid in chunk_ids:
+            edge_keys.update(self._chunk_to_edges.get(cid, ()))
+        edges: list[Edge] = []
+        for u, v, rel in sorted(edge_keys):
+            if not self.graph.has_edge(u, v, key=rel):
+                continue
+            data = self.graph.edges[u, v, rel]
+            edges.append(
+                Edge(
+                    source_entity_id=u,
+                    relation=rel,
+                    target_entity_id=v,
+                    source_chunk_ids=tuple(data["source_chunk_ids"]),
+                    confidence=float(data.get("confidence", 1.0)),
+                )
+            )
         return edges
 
     def add_chunks(self, chunks: Sequence[Chunk]) -> dict[str, int]:
@@ -522,6 +548,7 @@ class KnowledgeGraph:
         for cid in targets:
             self._chunk_to_doc.pop(cid, None)
             self._chunk_versions.pop(cid, None)
+            self._chunk_to_edges.pop(cid, None)
 
         isolated = [n for n in list(self.graph.nodes()) if self.graph.degree(n) == 0]
         for node in isolated:
@@ -718,14 +745,18 @@ class KnowledgeGraph:
                 raise ValueError(f"Edge references unknown node: {src_id!r} -> {dst_id!r}")
             if not isinstance(chunks, list) or not chunks or not all(isinstance(c, str) and c for c in chunks):
                 raise ValueError(f"Edge {src_id!r}-[{rel}]->{dst_id!r} missing valid source_chunk_ids")
+            unique_chunks = tuple(sorted(set(chunks)))
             kg.graph.add_edge(
                 src_id,
                 dst_id,
                 key=rel,
                 relation=rel,
-                source_chunk_ids=tuple(sorted(set(chunks))),
+                source_chunk_ids=unique_chunks,
                 confidence=float(edge.get("confidence", 1.0)),
             )
+            edge_key = (src_id, dst_id, rel)
+            for cid in unique_chunks:
+                kg._chunk_to_edges.setdefault(cid, set()).add(edge_key)
 
         kg._chunk_to_doc = {str(k): str(v) for k, v in payload["chunk_to_doc"].items()}
         kg._chunk_versions = {str(k): int(v) for k, v in payload["chunk_versions"].items()}

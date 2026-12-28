@@ -98,7 +98,9 @@ def reciprocal_rank_fusion(
             rank = cand.rank if cand.rank > 0 else idx
             scores[cid] = scores.get(cid, 0.0) + (1.0 / (k + rank))
             chunks.setdefault(cid, cand.chunk)
-            reasons.setdefault(cid, []).append(f"{cand.retriever}:rank={rank}")
+            reasons.setdefault(cid, []).append(
+                f"{cand.retriever}:rank={rank}:raw={cand.score:.6f}"
+            )
 
     ordered = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return [

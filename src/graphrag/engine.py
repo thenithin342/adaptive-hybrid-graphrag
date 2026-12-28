@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from graphrag.config import EngineConfig
 from graphrag.evidence import EvidenceAssessment, EvidenceChecker
@@ -26,6 +26,8 @@ class AdaptiveQueryRecord:
     abstention_reason: str = ""
     retrieval_ms: float = 0.0
     total_ms: float = 0.0
+    budget_exceeded: bool = False
+    deadline_ms: float = 0.0
 
 
 class AdaptiveRetrievalEngine:
@@ -121,6 +123,15 @@ class AdaptiveRetrievalEngine:
         return selected, bridge_ids
 
     def run(self, query: str, *, top_k: int | None = None) -> AdaptiveQueryRecord:
+        """Execute adaptive retrieval with cooperative time-budget reporting.
+
+        Late-evidence policy:
+        - If a non-interruptible op finishes after deadline and evidence is sufficient:
+          return the evidence (abstained=False), set stop_reason='sufficient_evidence_after_deadline',
+          set budget_exceeded=True, and skip any further operations.
+        - If deadline is exceeded and evidence is insufficient: do not escalate further,
+          abstain explicitly with stop_reason='timed_out' and budget_exceeded=True.
+        """
         t_start = self.clock()
         budget = self.config.budget
         effective_top_k = top_k if top_k is not None else budget.top_k
@@ -167,7 +178,21 @@ class AdaptiveRetrievalEngine:
         retrieval_ops = 0
         retrieval_ms = 0.0
         escalated = False
+        budget_exceeded = False
         stop_reason = "strategies_exhausted"
+
+        def check_deadline(phase: str) -> bool:
+            nonlocal budget_exceeded
+            now = self.clock()
+            if now >= deadline:
+                if not budget_exceeded:
+                    budget_exceeded = True
+                    over_ms = (now - t_start) * 1000
+                    notes.append(
+                        f"budget_overrun:{phase}:elapsed_ms={over_ms:.2f}>budget_ms={budget.max_time_ms:.2f}"
+                    )
+                return True
+            return False
 
         def execute_strategy(name: str) -> bool:
             nonlocal retrieval_ops, retrieval_ms, stop_reason
@@ -176,7 +201,7 @@ class AdaptiveRetrievalEngine:
             if retrieval_ops >= budget.max_retrieval_ops:
                 stop_reason = "max_retrieval_ops"
                 return False
-            if self.clock() >= deadline:
+            if check_deadline(f"before_{name}"):
                 stop_reason = "timed_out"
                 return False
 
@@ -184,13 +209,21 @@ class AdaptiveRetrievalEngine:
             executed_order.append(name)
             retrieval_ops += 1
             op_t0 = self.clock()
+            retriever = self.retrievers[name]
+            saved_graph_cfg = None
             try:
+                # Propagate remaining cooperative budget to GraphRetriever when applicable.
+                if name == "graph" and hasattr(retriever, "config") and hasattr(retriever.config, "max_time_ms"):
+                    remaining_ms = max(0.01, (deadline - op_t0) * 1000)
+                    if remaining_ms < retriever.config.max_time_ms:
+                        saved_graph_cfg = retriever.config
+                        retriever.config = replace(saved_graph_cfg, max_time_ms=remaining_ms)
                 fetch_k = (
                     max(effective_top_k, budget.max_bridge_chunks)
                     if name == "graph" and budget.preserve_graph_bridges
                     else effective_top_k
                 )
-                cands = self.retrievers[name].retrieve(query, top_k=fetch_k)
+                cands = retriever.retrieve(query, top_k=fetch_k)
                 results_by_strategy[name] = list(cands)
             except Exception as exc:
                 msg = f"retriever_error:{name}:{type(exc).__name__}:{exc}"
@@ -198,7 +231,10 @@ class AdaptiveRetrievalEngine:
                 notes.append(msg)
                 results_by_strategy[name] = []
             finally:
+                if saved_graph_cfg is not None:
+                    retriever.config = saved_graph_cfg
                 retrieval_ms += (self.clock() - op_t0) * 1000
+                check_deadline(f"after_{name}")
             return True
 
         # Phase 1: Execute initial routed strategy (expanding hybrid_rrf cleanly to avoid duplicate work).
@@ -215,18 +251,23 @@ class AdaptiveRetrievalEngine:
             fused,
             expected_bridge_chunk_ids=bridge_ids,
         )
+        check_deadline("after_assessment")
         step_label = "+".join(executed_order) if executed_order else routing.strategy
         assessments.append((step_label, assessment))
 
         if assessment.sufficient:
-            stop_reason = "sufficient_evidence"
+            stop_reason = (
+                "sufficient_evidence_after_deadline"
+                if budget_exceeded
+                else "sufficient_evidence"
+            )
         else:
             # Phase 2: Budget-aware escalation to unused complementary strategies.
             while not assessment.sufficient:
                 if retrieval_ops >= budget.max_retrieval_ops:
                     stop_reason = "max_retrieval_ops"
                     break
-                if self.clock() >= deadline:
+                if check_deadline("before_escalation"):
                     stop_reason = "timed_out"
                     break
                 next_strat = self._next_unused_strategy(executed_set)
@@ -246,9 +287,14 @@ class AdaptiveRetrievalEngine:
                     fused,
                     expected_bridge_chunk_ids=bridge_ids,
                 )
+                check_deadline("after_assessment")
                 assessments.append(("+".join(executed_order), assessment))
                 if assessment.sufficient:
-                    stop_reason = "sufficient_evidence"
+                    stop_reason = (
+                        "sufficient_evidence_after_deadline"
+                        if budget_exceeded
+                        else "sufficient_evidence"
+                    )
                     break
 
         abstained = not assessment.sufficient
@@ -292,4 +338,6 @@ class AdaptiveRetrievalEngine:
             abstention_reason=abstention_reason,
             retrieval_ms=retrieval_ms,
             total_ms=total_ms,
+            budget_exceeded=budget_exceeded,
+            deadline_ms=budget.max_time_ms,
         )

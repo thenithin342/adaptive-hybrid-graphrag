@@ -55,6 +55,24 @@ class EvidenceAssessment:
     details: dict[str, object] = field(default_factory=dict)
 
 
+_RAW_SIGNAL_RE = re.compile(r"^(?P<name>[A-Za-z0-9_]+):rank=\d+:raw=(?P<val>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)$")
+_FUSED_RETRIEVERS = frozenset({"hybrid_rrf", "adaptive_rrf", "always_on"})
+
+
+def _extract_raw_signals(candidate: Candidate) -> list[tuple[str, float]]:
+    """Recover original (retriever_name, raw_score) signals preserved through RRF."""
+    signals: list[tuple[str, float]] = []
+    for reason in candidate.reasons:
+        match = _RAW_SIGNAL_RE.match(reason)
+        if match:
+            try:
+                val = float(match.group("val"))
+            except ValueError:
+                continue
+            signals.append((match.group("name"), val))
+    return signals
+
+
 def _exact_id_in_text(identifier: str, text: str) -> bool:
     pattern = (
         rf"(?<![A-Za-z0-9\-_])(?<![A-Za-z0-9][./])"
@@ -76,32 +94,33 @@ class EvidenceChecker:
         self.config = config or EvidenceConfig()
         self.kg = knowledge_graph
 
+    def _score_retriever_relevance(self, retriever_name: str, raw: float) -> float:
+        cfg = self.config
+        if retriever_name == "bm25":
+            norm = min(1.0, max(0.0, raw / max(cfg.bm25_saturation, 1e-6)))
+            return norm * 0.5 if raw < cfg.min_bm25_relevance else norm
+        if retriever_name == "dense":
+            norm = max(0.0, min(1.0, raw))
+            return norm * 0.4 if raw < cfg.min_dense_cosine else norm
+        if retriever_name == "graph":
+            norm = min(1.0, max(0.0, raw))
+            return norm * 0.5 if raw < cfg.min_graph_score else norm
+        if retriever_name in _FUSED_RETRIEVERS:
+            norm = min(1.0, max(0.0, raw / 0.033))
+            return norm * 0.4 if raw < cfg.min_rrf_score else norm
+        return max(0.0, min(1.0, raw))
+
     def _normalized_relevance(self, candidates: Sequence[Candidate]) -> float:
         if not candidates:
             return 0.0
-        cfg = self.config
         best = 0.0
         for cand in candidates[:3]:
-            raw = float(cand.score)
-            if cand.retriever == "bm25":
-                norm = min(1.0, max(0.0, raw / max(cfg.bm25_saturation, 1e-6)))
-                if raw < cfg.min_bm25_relevance:
-                    norm *= 0.5
-            elif cand.retriever == "dense":
-                # Map cosine similarity [0, 1] smoothly relative to threshold.
-                norm = max(0.0, min(1.0, raw))
-                if raw < cfg.min_dense_cosine:
-                    norm *= 0.4
-            elif cand.retriever == "hybrid_rrf":
-                norm = min(1.0, max(0.0, raw / 0.033))
-                if raw < cfg.min_rrf_score:
-                    norm *= 0.4
-            elif cand.retriever == "graph":
-                norm = min(1.0, max(0.0, raw))
-                if raw < cfg.min_graph_score:
-                    norm *= 0.5
+            raw_signals = _extract_raw_signals(cand)
+            if cand.retriever in _FUSED_RETRIEVERS and raw_signals:
+                # Score original retriever signals rather than treating RRF rank sum as relevance.
+                norm = max(self._score_retriever_relevance(name, val) for name, val in raw_signals)
             else:
-                norm = max(0.0, min(1.0, raw))
+                norm = self._score_retriever_relevance(cand.retriever, float(cand.score))
             if norm > best:
                 best = norm
         return best
@@ -111,13 +130,23 @@ class EvidenceChecker:
         candidates: Sequence[Candidate],
         identifiers: Sequence[str],
     ) -> list[str]:
+        """Heuristic contradiction check over candidate-linked graph edges and exact IDs.
+
+        Limitations: only checks conflicting functional graph relations (OWNED_BY,
+        LOCATED_IN) and opposing status keywords around exact IDs—not general NLI.
+        """
         contradictions: list[str] = []
         chunk_ids = {c.chunk.chunk_id for c in candidates}
 
-        # 1. Check graph for conflicting objects on functional relations (e.g., OWNED_BY).
+        # 1. Inspect only edges referenced by candidate chunks (avoids full graph scan).
         if self.kg is not None and chunk_ids:
             claims: dict[tuple[str, str], dict[str, set[str]]] = {}
-            for edge in self.kg.all_edges():
+            candidate_edges = (
+                self.kg.edges_for_chunks(chunk_ids)
+                if hasattr(self.kg, "edges_for_chunks")
+                else self.kg.all_edges()
+            )
+            for edge in candidate_edges:
                 if edge.relation not in _FUNCTIONAL_RELATIONS:
                     continue
                 overlap = set(edge.source_chunk_ids) & chunk_ids
@@ -219,12 +248,18 @@ class EvidenceChecker:
                         missing_entities.append(ent.name)
                 linked_entity_cov = present / len(seeds)
 
-        # When a dense retriever returned strong cosine similarity, allow semantic paraphrase
-        # to soften strict lexical-term misses (still penalizes low-cosine unanswerables).
-        has_strong_dense = any(
-            c.retriever == "dense" and c.score >= max(cfg.min_dense_cosine, 0.50)
-            for c in candidates[:2]
-        )
+        # When a dense signal (direct or preserved through RRF) is strong, soften strict
+        # lexical-term misses for paraphrases while still penalizing low-cosine unanswerables.
+        dense_threshold = max(cfg.min_dense_cosine, 0.50)
+        has_strong_dense = False
+        for c in candidates[:2]:
+            if c.retriever == "dense" and c.score >= dense_threshold:
+                has_strong_dense = True
+                break
+            if c.retriever in _FUSED_RETRIEVERS:
+                if any(name == "dense" and val >= dense_threshold for name, val in _extract_raw_signals(c)):
+                    has_strong_dense = True
+                    break
         if has_strong_dense and not identifiers:
             term_cov = max(term_cov, 0.65)
 

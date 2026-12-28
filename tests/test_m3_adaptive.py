@@ -323,3 +323,143 @@ def test_evidence_config_validation() -> None:
         EvidenceConfig(relevance_weight=0.5, coverage_weight=0.5, completeness_weight=0.5)
     with pytest.raises(ValueError, match="sufficiency_threshold"):
         EvidenceConfig(sufficiency_threshold=1.5)
+
+
+def test_adaptive_rrf_preserves_original_relevance_and_fixes_fallback() -> None:
+    bad_chunk = Chunk("bad", "d_bad", "Unrelated note about deployment retries.", "bad.txt")
+    good_chunk = Chunk("good", "d_good", "Error E-1047 occurs when cache checksum fails.", "errors.md")
+    engine = AdaptiveRetrievalEngine(
+        {
+            "bm25": StaticRetriever("bm25", [Candidate(bad_chunk, 2.0, 1, "bm25")]),
+            "dense": StaticRetriever("dense", [Candidate(good_chunk, 0.78, 1, "dense")]),
+            "graph": StaticRetriever(
+                "graph",
+                [Candidate(good_chunk, 0.85, 1, "graph", ("E-1047 ->[CAUSES]-> Checksum Failure",))],
+            ),
+        },
+        router=FixedRouter("bm25"),
+        config=EngineConfig(budget=EngineBudgetConfig(max_retrieval_ops=3)),
+    )
+    rec = engine.run("What causes error E-1047?")
+    assert rec.result.trace.escalated is True
+    assert rec.result.abstained is False
+    assert rec.result.trace.sufficiency_score is not None
+    assert rec.result.trace.sufficiency_score >= 0.62
+    by_id = {c.chunk.chunk_id: c for c in rec.result.candidates}
+    assert "good" in by_id
+    # Engine stops as soon as dense fallback achieves sufficiency (saves graph op).
+    assert rec.result.trace.strategies_used == ("bm25", "dense")
+    # Verify original raw retriever signals are preserved in fused reasons.
+    fused_reasons = " ".join(by_id["good"].reasons)
+    assert "dense:rank=1:raw=0.780000" in fused_reasons
+
+    # Genuinely insufficient fused evidence must still abstain.
+    weak_chunk = Chunk("weak", "d_weak", "Mentions checksum vaguely.", "weak.txt")
+    weak_engine = AdaptiveRetrievalEngine(
+        {
+            "bm25": StaticRetriever("bm25", [Candidate(weak_chunk, 0.5, 1, "bm25")]),
+            "dense": StaticRetriever("dense", [Candidate(weak_chunk, 0.18, 1, "dense")]),
+            "graph": StaticRetriever("graph", [Candidate(weak_chunk, 0.20, 1, "graph")]),
+        },
+        router=FixedRouter("bm25"),
+        config=EngineConfig(budget=EngineBudgetConfig(max_retrieval_ops=3)),
+    )
+    rec_weak = weak_engine.run("What causes error E-1047?")
+    assert rec_weak.result.abstained is True
+
+
+def test_late_sufficient_late_insufficient_and_assessment_deadline() -> None:
+    good_chunk = Chunk("good", "d_good", "Error E-1047 occurs when cache checksum fails.", "errors.md")
+    bad_chunk = Chunk("bad", "d_bad", "Completely unrelated note.", "bad.txt")
+
+    # 1. Late sufficient evidence (1,000 ms op under 250 ms budget).
+    now = {"t": 0.0}
+
+    class SlowClock:
+        def __call__(self) -> float:
+            return now["t"]
+
+    class SlowRetriever:
+        def __init__(self, name: str, cands: list[Candidate], delay_s: float) -> None:
+            self.name = name
+            self._cands = cands
+            self._delay_s = delay_s
+            self.calls = 0
+
+        def retrieve(self, query: str, top_k: int = 5) -> list[Candidate]:
+            self.calls += 1
+            now["t"] += self._delay_s
+            return self._cands[:top_k]
+
+    slow_bm25 = SlowRetriever("bm25", [Candidate(good_chunk, 9.0, 1, "bm25")], delay_s=1.0)
+    dense_spy = StaticRetriever("dense", [Candidate(good_chunk, 0.9, 1, "dense")])
+    eng_late_ok = AdaptiveRetrievalEngine(
+        {"bm25": slow_bm25, "dense": dense_spy},
+        router=FixedRouter("bm25"),
+        config=EngineConfig(budget=EngineBudgetConfig(max_time_ms=250.0, max_retrieval_ops=2)),
+        clock=SlowClock(),
+    )
+    rec_ok = eng_late_ok.run("What causes error E-1047?")
+    assert rec_ok.result.abstained is False
+    assert rec_ok.budget_exceeded is True
+    assert rec_ok.result.trace.stop_reason == "sufficient_evidence_after_deadline"
+    assert any("budget_overrun:" in n for n in rec_ok.result.trace.notes)
+    assert dense_spy.calls == 0
+
+    # 2. Late insufficient evidence: does not escalate, abstains with timed_out.
+    now["t"] = 0.0
+    slow_bad = SlowRetriever("bm25", [Candidate(bad_chunk, 1.0, 1, "bm25")], delay_s=1.0)
+    eng_late_bad = AdaptiveRetrievalEngine(
+        {"bm25": slow_bad, "dense": dense_spy},
+        router=FixedRouter("bm25"),
+        config=EngineConfig(budget=EngineBudgetConfig(max_time_ms=250.0, max_retrieval_ops=2)),
+        clock=SlowClock(),
+    )
+    rec_bad = eng_late_bad.run("What causes error E-1047?")
+    assert rec_bad.result.abstained is True
+    assert rec_bad.budget_exceeded is True
+    assert rec_bad.result.trace.stop_reason == "timed_out"
+    assert dense_spy.calls == 0
+
+    # 3. Deadline exhaustion detected during assessment phase.
+    assess_ticks = [0.0, 0.0, 0.0, 0.0, 0.5, 0.5]
+    tick_idx = {"i": 0}
+
+    def assess_clock() -> float:
+        val = assess_ticks[min(tick_idx["i"], len(assess_ticks) - 1)]
+        tick_idx["i"] += 1
+        return val
+
+    eng_assess = AdaptiveRetrievalEngine(
+        {
+            "bm25": StaticRetriever("bm25", [Candidate(bad_chunk, 1.0, 1, "bm25")]),
+            "dense": dense_spy,
+        },
+        router=FixedRouter("bm25"),
+        config=EngineConfig(budget=EngineBudgetConfig(max_time_ms=250.0, max_retrieval_ops=2)),
+        clock=assess_clock,
+    )
+    rec_assess = eng_assess.run("What causes error E-1047?")
+    assert rec_assess.budget_exceeded is True
+    assert rec_assess.result.abstained is True
+    assert dense_spy.calls == 0
+
+
+def test_edges_for_chunks_avoids_full_graph_scan() -> None:
+    kg = KnowledgeGraph()
+    c1 = Chunk("c1", "d1", "Service Echo is owned by Finance Division.", "d1.txt")
+    c2 = Chunk("c2", "d2", "Service Echo is owned by Legal Division.", "d2.txt")
+    c_other = Chunk("c3", "d3", "Team Zeta built Product Omega.", "d3.txt")
+    kg.add_chunks([c1, c2, c_other])
+
+    subset_edges = kg.edges_for_chunks({"c1", "c2"})
+    assert len(subset_edges) == 2
+    assert all(e.relation == "OWNED_BY" for e in subset_edges)
+
+    checker = EvidenceChecker(knowledge_graph=kg)
+    assessment = checker.assess(
+        "Which division owns Service Echo?",
+        [Candidate(c1, 0.9, 1, "graph"), Candidate(c2, 0.9, 2, "graph")],
+    )
+    assert assessment.contradictions
+    assert assessment.sufficient is False

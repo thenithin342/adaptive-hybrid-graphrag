@@ -293,6 +293,7 @@ class KnowledgeGraph:
         self.graph: nx.MultiDiGraph = nx.MultiDiGraph()
         # normalized surface form -> set of candidate entity_ids (len > 1 means ambiguous)
         self._surface_index: dict[str, set[str]] = {}
+        self._max_surface_words: int = 0
         # chunk_id -> doc_id
         self._chunk_to_doc: dict[str, str] = {}
         # chunk_id -> doc_version (when provided)
@@ -310,9 +311,13 @@ class KnowledgeGraph:
         norm = normalize_entity_name(surface)
         if norm:
             self._surface_index.setdefault(norm, set()).add(entity_id)
+            word_count = len(norm.split())
+            if word_count > self._max_surface_words:
+                self._max_surface_words = word_count
 
     def _rebuild_surface_index(self) -> None:
         self._surface_index = {}
+        self._max_surface_words = 0
         for entity_id, data in self.graph.nodes(data=True):
             self._register_surface(data["name"], entity_id)
             for alias in data.get("aliases", ()):
@@ -581,43 +586,55 @@ class KnowledgeGraph:
         deadline: float | None = None,
         clock: Callable[[], float] = time.perf_counter,
     ) -> tuple[list[str], list[str], bool]:
-        """Link query text to unambiguous seed entity IDs cooperatively.
+        """Link query text to unambiguous seed entity IDs via O(query n-grams) lookup.
 
-        Uses longest-first word-boundary matching so 'Team Alpha' resolves before
-        ambiguous shorter aliases like 'Alpha'. Returns (seed_ids, ambiguous_terms, timed_out).
+        Uses longest-first non-overlapping token n-gram lookup against _surface_index
+        so linking cost depends on query length rather than graph size. Preserves
+        word boundaries, possessive handling, ambiguity tracking, deterministic
+        ordering, and cooperative deadline checks.
         """
         if not query or not query.strip() or not self._surface_index:
             return [], [], False
 
-        low_query = re.sub(r"['’]s\b", "", query.lower())
-        low_query = re.sub(r"\s+", " ", low_query).strip()
+        # Extract boundary-safe tokens (matching surface normalization rules).
+        cleaned_query = re.sub(r"['’]s\b", "", query.lower())
+        tokens = _WORD_RE.findall(cleaned_query)
+        if not tokens:
+            return [], [], False
 
-        candidates = sorted(self._surface_index.keys(), key=lambda s: (-len(s), s))
-        matched_spans: list[tuple[int, int]] = []
+        n_tokens = len(tokens)
+        max_len = min(n_tokens, self._max_surface_words)
+        used_indices: set[int] = set()
         seed_ids: list[str] = []
         seen_seeds: set[str] = set()
         ambiguous: list[str] = []
         timed_out = False
 
-        for surface in candidates:
-            if deadline is not None and clock() >= deadline:
-                timed_out = True
-                break
-            pattern = rf"(?<![A-Za-z0-9\-_]){re.escape(surface)}(?![A-Za-z0-9\-_])"
-            for match in re.finditer(pattern, low_query):
-                span = match.span()
-                if any(not (span[1] <= s[0] or span[0] >= s[1]) for s in matched_spans):
+        for length in range(max_len, 0, -1):
+            for start in range(0, n_tokens - length + 1):
+                if deadline is not None and clock() >= deadline:
+                    timed_out = True
+                    break
+                end = start + length
+                if any(idx in used_indices for idx in range(start, end)):
                     continue
-                matched_spans.append(span)
-                entity_ids = sorted(self._surface_index[surface])
-                if len(entity_ids) == 1:
-                    eid = entity_ids[0]
+                surface = normalize_entity_name(" ".join(tokens[start:end]))
+                if not surface:
+                    continue
+                entity_ids = self._surface_index.get(surface)
+                if not entity_ids:
+                    continue
+                used_indices.update(range(start, end))
+                sorted_ids = sorted(entity_ids)
+                if len(sorted_ids) == 1:
+                    eid = sorted_ids[0]
                     if eid not in seen_seeds:
                         seen_seeds.add(eid)
                         seed_ids.append(eid)
-                else:
-                    if surface not in ambiguous:
-                        ambiguous.append(surface)
+                elif surface not in ambiguous:
+                    ambiguous.append(surface)
+            if timed_out:
+                break
         return seed_ids, ambiguous, timed_out
 
     def save(self, path: str | Path) -> None:

@@ -208,7 +208,7 @@ def test_safe_json_persistence_and_corruption_rejection(tmp_path: Path) -> None:
         store.close()
 
 
-def test_high_degree_hub_edge_heap_and_cooperative_timeout() -> None:
+def test_high_degree_hub_edge_and_heap_budgets_end_to_end() -> None:
     store = SQLiteChunkStore(":memory:")
     kg = KnowledgeGraph()
     try:
@@ -219,32 +219,48 @@ def test_high_degree_hub_edge_heap_and_cooperative_timeout() -> None:
             leaf = kg.add_entity(f"Leaf {i}", entity_type="PRODUCT")
             kg.add_edge(hub, "DEPENDS_ON", leaf, ["c_hub"], doc_ids={"c_hub": "d_hub"})
 
-        # Edge and heap budgets constrain high-degree hub without scanning 5,000 edges.
-        cfg = GraphTraversalConfig(max_hops=2, max_expanded_nodes=10, max_edges=50, max_heap_size=25, max_time_ms=500.0)
+        # With O(query n-grams) entity linking, linking finishes well inside budget
+        # and traversal stops strictly at max_edges / max_heap_size.
+        cfg = GraphTraversalConfig(
+            max_hops=2, max_expanded_nodes=10, max_edges=50, max_heap_size=25, max_time_ms=500.0
+        )
         retriever = GraphRetriever(store, kg, config=cfg)
         hits = retriever.retrieve("What does Central Hub depend on?", top_k=5)
         assert hits
+        assert retriever.last_stats.timed_out is False
         assert retriever.last_stats.traversed_edges == 50
         assert retriever.last_stats.hit_edge_budget is True
         assert retriever.last_stats.hit_heap_budget is True
         assert retriever.last_stats.stop_reason == "max_edges"
         assert retriever.last_stats.traversal_ms <= retriever.last_stats.elapsed_ms
+    finally:
+        store.close()
 
-        # Deterministic cooperative timeout via injectable clock.
-        ticks = [0.0, 0.0, 0.0, 0.010, 0.020, 0.030]
-        idx = {"i": 0}
+
+def test_deterministic_cooperative_timeout_with_injectable_clock() -> None:
+    store = SQLiteChunkStore(":memory:")
+    kg = KnowledgeGraph()
+    try:
+        hub = kg.add_entity("Central Hub", entity_type="PRODUCT")
+        c = Chunk("c_hub", "d_hub", "Central Hub connects leaves.", "hub.txt")
+        store.upsert_document("d_hub", "hub.txt", "h0", [c])
+        for i in range(20):
+            leaf = kg.add_entity(f"Leaf {i}", entity_type="PRODUCT")
+            kg.add_edge(hub, "DEPENDS_ON", leaf, ["c_hub"], doc_ids={"c_hub": "d_hub"})
+
+        # Advance clock past deadline during traversal deterministically (no wall-clock flakiness).
+        call_count = {"n": 0}
 
         def fake_clock() -> float:
-            val = ticks[min(idx["i"], len(ticks) - 1)]
-            idx["i"] += 1
-            return val
+            call_count["n"] += 1
+            return 0.0 if call_count["n"] <= 35 else 0.010
 
-        t_cfg = GraphTraversalConfig(max_hops=2, max_expanded_nodes=10, max_edges=5000, max_time_ms=5.0)
+        t_cfg = GraphTraversalConfig(max_hops=2, max_expanded_nodes=10, max_edges=100, max_time_ms=5.0)
         t_retriever = GraphRetriever(store, kg, config=t_cfg, clock=fake_clock)
         t_retriever.retrieve("What does Central Hub depend on?", top_k=5)
         assert t_retriever.last_stats.timed_out is True
         assert t_retriever.last_stats.stop_reason == "timed_out"
-        assert t_retriever.last_stats.traversed_edges < 5000
+        assert t_retriever.last_stats.traversed_edges < 20
     finally:
         store.close()
 

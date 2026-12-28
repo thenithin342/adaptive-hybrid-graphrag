@@ -23,7 +23,7 @@ from graphrag.models import Candidate, Chunk
 
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_EMBEDDING_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-VECTOR_INDEX_SCHEMA_VERSION = 2
+VECTOR_INDEX_SCHEMA_VERSION = 3
 
 # Matches identifier-like tokens such as E-1047, E-1047-B, v2.4, HTTP_500, or alphanum codes.
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9]+(?:[-_./][A-Za-z0-9]+)+$|^[A-Za-z]*\d+[A-Za-z0-9]*$")
@@ -106,6 +106,16 @@ def _validate_embeddings(arr: np.ndarray, *, expected_rows: int, dimension: int)
 
 def _embeddings_sha256(arr: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(arr, dtype=np.float32).tobytes()).hexdigest()
+
+
+def _manifest_sha256(body: dict[str, Any]) -> str:
+    """Compute integrity checksum binding ordered IDs, metadata, and embedding digest.
+
+    Guards against accidental corruption or mismatched metadata/vector files;
+    this is not cryptographic authentication against malicious tampering.
+    """
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _atomic_write_bytes(target: Path, payload: bytes) -> None:
@@ -725,7 +735,7 @@ class NumPyVectorIndex:
             expected_rows=len(self._chunk_ids),
             dimension=self.dimension,
         )
-        meta = {
+        body = {
             "schema_version": VECTOR_INDEX_SCHEMA_VERSION,
             "model_name": self.model_name,
             "model_revision": self.model_revision,
@@ -736,6 +746,7 @@ class NumPyVectorIndex:
             "doc_ids": self._doc_ids,
             "embeddings_sha256": _embeddings_sha256(emb),
         }
+        meta = {**body, "manifest_sha256": _manifest_sha256(body)}
         # Write numeric embeddings first, then swap metadata atomically.
         _atomic_write_npz(out_dir / "vectors.npz", embeddings=emb)
         _atomic_write_bytes(
@@ -766,9 +777,15 @@ class NumPyVectorIndex:
 
         if not isinstance(meta, dict):
             raise ValueError("vectors_meta.json must contain a JSON object")
-        if meta.get("schema_version") != VECTOR_INDEX_SCHEMA_VERSION:
+        schema_ver = meta.get("schema_version")
+        if schema_ver == 2:
             raise ValueError(
-                f"Unsupported vector index schema_version: {meta.get('schema_version')!r}"
+                "Vector index schema_version=2 lacks ordered identity integrity binding; "
+                "rebuild the index to upgrade to schema_version=3."
+            )
+        if schema_ver != VECTOR_INDEX_SCHEMA_VERSION:
+            raise ValueError(
+                f"Unsupported vector index schema_version: {schema_ver!r}"
             )
 
         required_keys = (
@@ -780,6 +797,7 @@ class NumPyVectorIndex:
             "chunk_ids",
             "doc_ids",
             "embeddings_sha256",
+            "manifest_sha256",
         )
         missing = [k for k in required_keys if k not in meta]
         if missing:
@@ -833,6 +851,12 @@ class NumPyVectorIndex:
 
         if _embeddings_sha256(emb) != meta["embeddings_sha256"]:
             raise ValueError("Vector index checksum mismatch (corrupted embeddings)")
+
+        body = {k: v for k, v in meta.items() if k != "manifest_sha256"}
+        if _manifest_sha256(body) != meta["manifest_sha256"]:
+            raise ValueError(
+                "Vector index manifest integrity mismatch (ordered IDs or metadata altered)"
+            )
 
         index = cls(
             dimension=dimension,

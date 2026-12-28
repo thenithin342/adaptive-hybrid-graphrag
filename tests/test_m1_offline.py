@@ -442,3 +442,38 @@ def test_dotted_and_slash_identifier_boundaries() -> None:
         for bad in ("s_longer", "s_prefix"):
             if bad in s_hits:
                 assert "exact_id:api/v1" not in s_hits[bad].reasons
+
+
+def test_vector_manifest_integrity_swapped_ids_and_schema_v2(tmp_path: Path) -> None:
+    vec_dir = tmp_path / "vec_v3"
+    index = NumPyVectorIndex(dimension=4, model_name="m", model_revision="rev1", max_seq_length=256)
+    c1 = Chunk("c1", "d1", "first", "a.txt")
+    c2 = Chunk("c2", "d2", "second", "b.txt")
+    index.upsert(
+        [c1, c2],
+        np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], dtype=np.float32),
+    )
+    index.save(vec_dir)
+
+    meta_path = vec_dir / "vectors_meta.json"
+    valid_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert valid_meta["schema_version"] == 3
+
+    # Swapping ordered chunk_ids while leaving vectors.npz unchanged must fail.
+    swapped = {**valid_meta, "chunk_ids": ["c2", "c1"]}
+    meta_path.write_text(json.dumps(swapped), encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest integrity mismatch"):
+        NumPyVectorIndex.load(vec_dir)
+
+    # Altering doc_ids must fail.
+    altered_docs = {**valid_meta, "doc_ids": ["d1", "d_other"]}
+    meta_path.write_text(json.dumps(altered_docs), encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest integrity mismatch"):
+        NumPyVectorIndex.load(vec_dir)
+
+    # Schema v2 explicitly reports rebuild requirement.
+    legacy = {k: v for k, v in valid_meta.items() if k != "manifest_sha256"}
+    legacy["schema_version"] = 2
+    meta_path.write_text(json.dumps(legacy), encoding="utf-8")
+    with pytest.raises(ValueError, match="schema_version=2"):
+        NumPyVectorIndex.load(vec_dir)

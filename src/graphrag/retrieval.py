@@ -98,9 +98,12 @@ def reciprocal_rank_fusion(
             rank = cand.rank if cand.rank > 0 else idx
             scores[cid] = scores.get(cid, 0.0) + (1.0 / (k + rank))
             chunks.setdefault(cid, cand.chunk)
-            reasons.setdefault(cid, []).append(
-                f"{cand.retriever}:rank={rank}:raw={cand.score:.6f}"
-            )
+            cand_reasons = reasons.setdefault(cid, [])
+            cand_reasons.append(f"{cand.retriever}:rank={rank}:raw={cand.score:.6f}")
+            # Preserve graph reasoning paths through fusion without changing RRF math.
+            for r in cand.reasons:
+                if ("->[" in r or "<-[" in r) and r not in cand_reasons:
+                    cand_reasons.append(r)
 
     ordered = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return [

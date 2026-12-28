@@ -463,3 +463,125 @@ def test_edges_for_chunks_avoids_full_graph_scan() -> None:
     )
     assert assessment.contradictions
     assert assessment.sufficient is False
+
+
+def test_multihop_completeness_partial_disconnected_and_complete_chains() -> None:
+    kg = KnowledgeGraph()
+    f1 = Chunk("f1", "d1", "Nora manages Team Pulse.", "d1.txt")
+    f2 = Chunk("f2", "d2", "Team Pulse developed Service Beacon.", "d2.txt")
+    f3 = Chunk("f3", "d3", "Service Beacon is owned by Audit Division.", "d3.txt")
+    # Disconnected distractor chunks covering DEVELOPED and OWNED_BY for unrelated entities.
+    d_dev = Chunk("dd", "d4", "Team Orbit developed Service Comet.", "d4.txt")
+    d_own = Chunk("do", "d5", "Service Comet is owned by Legal Division.", "d5.txt")
+    kg.add_chunks([f1, f2, f3, d_dev, d_own])
+
+    query = "Which division owns the service developed by Nora's team?"
+    checker = EvidenceChecker(knowledge_graph=kg)
+
+    # Missing intermediate + terminal facts (only fact 1).
+    a_only1 = checker.assess(
+        query,
+        [Candidate(f1, 0.90, 1, "graph", ("Nora ->[MANAGES]-> Team Pulse",))],
+    )
+    assert a_only1.sufficient is False
+    assert any("incomplete_multihop_chain" in r for r in a_only1.reasons)
+
+    # Missing terminal fact (facts 1 + 2 only).
+    a_12 = checker.assess(
+        query,
+        [
+            Candidate(f1, 0.90, 1, "graph", ("Nora ->[MANAGES]-> Team Pulse",)),
+            Candidate(f2, 0.88, 2, "graph", ("Nora ->[MANAGES]-> Team Pulse ->[DEVELOPED]-> Service Beacon",)),
+        ],
+    )
+    assert a_12.sufficient is False
+    assert "OWNED_BY" in a_12.details["missing_relations"]
+
+    # Missing first fact (facts 2 + 3 only).
+    a_23 = checker.assess(
+        query,
+        [
+            Candidate(f2, 0.90, 1, "graph", ("Team Pulse ->[DEVELOPED]-> Service Beacon",)),
+            Candidate(f3, 0.88, 2, "graph", ("Service Beacon ->[OWNED_BY]-> Audit Division",)),
+        ],
+    )
+    assert a_23.sufficient is False
+    assert "MANAGES" in a_23.details["missing_relations"]
+
+    # Disconnected distractors covering all 3 relation labels must NOT pass.
+    a_disc = checker.assess(
+        query,
+        [
+            Candidate(f1, 0.90, 1, "graph", ("Nora ->[MANAGES]-> Team Pulse",)),
+            Candidate(d_dev, 0.88, 2, "graph", ("Team Orbit ->[DEVELOPED]-> Service Comet",)),
+            Candidate(d_own, 0.85, 3, "graph", ("Service Comet ->[OWNED_BY]-> Legal Division",)),
+        ],
+    )
+    assert a_disc.sufficient is False
+    assert a_disc.details["disconnected_chain"] is True
+
+    # Complete connected chain passes.
+    a_full = checker.assess(
+        query,
+        [
+            Candidate(f1, 0.90, 1, "graph", ("Nora ->[MANAGES]-> Team Pulse",)),
+            Candidate(f2, 0.88, 2, "graph", ("Nora ->[MANAGES]-> Team Pulse ->[DEVELOPED]-> Service Beacon",)),
+            Candidate(f3, 0.85, 3, "graph", ("Nora ->[MANAGES]-> Team Pulse ->[DEVELOPED]-> Service Beacon ->[OWNED_BY]-> Audit Division",)),
+        ],
+    )
+    assert a_full.sufficient is True
+
+    # Valid supporting text evidence from lexical/dense retrieval also passes.
+    a_text = checker.assess(
+        query,
+        [Candidate(f1, 8.0, 1, "bm25"), Candidate(f2, 8.0, 2, "bm25"), Candidate(f3, 8.0, 3, "bm25")],
+    )
+    assert a_text.sufficient is True
+
+    # Fallback recovery: graph returns partial chain -> engine escalates to bm25/dense to complete.
+    engine = AdaptiveRetrievalEngine(
+        {
+            "graph": StaticRetriever(
+                "graph",
+                [Candidate(f1, 0.90, 1, "graph", ("Nora ->[MANAGES]-> Team Pulse",))],
+            ),
+            "bm25": StaticRetriever(
+                "bm25",
+                [
+                    Candidate(f2, 7.0, 1, "bm25"),
+                    Candidate(f3, 7.0, 2, "bm25"),
+                ],
+            ),
+        },
+        router=FixedRouter("graph"),
+        knowledge_graph=kg,
+        config=EngineConfig(budget=EngineBudgetConfig(max_retrieval_ops=2)),
+    )
+    rec = engine.run(query)
+    assert rec.result.trace.escalated is True
+    assert rec.result.abstained is False
+    assert {"f1", "f2", "f3"} <= {c.chunk.chunk_id for c in rec.result.candidates}
+
+
+def test_rrf_fusion_preserves_graph_reasoning_paths() -> None:
+    from graphrag.retrieval import reciprocal_rank_fusion
+
+    c1 = Chunk("c1", "d1", "Nora manages Team Pulse.", "d1.txt")
+    path_str = "Nora ->[MANAGES]-> Team Pulse"
+    fused = reciprocal_rank_fusion(
+        [
+            [Candidate(c1, 0.80, 1, "graph", (path_str,))],
+            [Candidate(c1, 5.0, 1, "bm25")],
+        ],
+        k=60,
+        top_k=1,
+        retriever_name="adaptive_rrf",
+    )
+    assert len(fused) == 1
+    reasons = fused[0].reasons
+    assert "graph:rank=1:raw=0.800000" in reasons
+    assert "bm25:rank=1:raw=5.000000" in reasons
+    assert path_str in reasons
+    # EvidenceChecker still detects has_graph_path=True after fusion.
+    assessment = EvidenceChecker().assess("Who manages Team Pulse?", fused)
+    assert assessment.details["has_graph_path"] is True

@@ -32,6 +32,53 @@ _OPPOSING_STATUS_PAIRS = (
     ("required", "optional"),
 )
 
+# Generic relationship groups for conservative multi-hop completeness checks.
+# Tuple: (label, query_pattern, graph_relations, text_pattern)
+_RELATION_REQUIREMENTS: tuple[tuple[str, re.Pattern[str], frozenset[str], re.Pattern[str]], ...] = (
+    (
+        "MANAGES",
+        re.compile(r"['’]s\s+(?:team|group|squad|manager|lead)|\b(?:manages?|managed|leads?|led)\b", re.IGNORECASE),
+        frozenset({"MANAGES"}),
+        re.compile(r"\b(?:manages?|leads?|heads?|directs?)\b", re.IGNORECASE),
+    ),
+    (
+        "DEVELOPED",
+        re.compile(r"\b(?:developed|built|created|authored|designed|implemented)\b", re.IGNORECASE),
+        frozenset({"DEVELOPED"}),
+        re.compile(r"\b(?:developed|built|created|authored|designed|implemented)\b", re.IGNORECASE),
+    ),
+    (
+        "OWNED_BY",
+        re.compile(r"\b(?:owns?|owned|owner|maintained|operated)\b", re.IGNORECASE),
+        frozenset({"OWNED_BY", "OWNS"}),
+        re.compile(r"\b(?:owned\s+by|owns?|maintained\s+by|maintains?|operated\s+by|operates?)\b", re.IGNORECASE),
+    ),
+    (
+        "DEPENDS_ON",
+        re.compile(r"\b(?:depends?|dependency|requires?|relies?|used\s+by)\b", re.IGNORECASE),
+        frozenset({"DEPENDS_ON"}),
+        re.compile(r"\b(?:depends?\s+on|requires?|relies?\s+on|uses?)\b", re.IGNORECASE),
+    ),
+    (
+        "LOCATED_IN",
+        re.compile(r"\b(?:located|location|where\s+.+\s+located)\b", re.IGNORECASE),
+        frozenset({"LOCATED_IN"}),
+        re.compile(r"\b(?:located\s+in|location)\b", re.IGNORECASE),
+    ),
+    (
+        "REPORTS_TO",
+        re.compile(r"\breports?\s+to\b", re.IGNORECASE),
+        frozenset({"REPORTS_TO"}),
+        re.compile(r"\breports?\s+to\b", re.IGNORECASE),
+    ),
+    (
+        "PART_OF",
+        re.compile(r"\b(?:part\s+of|belongs?\s+to)\b", re.IGNORECASE),
+        frozenset({"PART_OF"}),
+        re.compile(r"\b(?:part\s+of|belongs?\s+to)\b", re.IGNORECASE),
+    ),
+)
+
 
 @dataclass(frozen=True)
 class EvidenceAssessment:
@@ -186,6 +233,79 @@ class EvidenceChecker:
                             contradictions.append(msg)
         return contradictions
 
+    @staticmethod
+    def _required_relations(query: str) -> list[tuple[str, frozenset[str], re.Pattern[str]]]:
+        """Extract generic required relationship types from multi-hop queries."""
+        required = [
+            (label, rels, text_pat)
+            for label, q_pat, rels, text_pat in _RELATION_REQUIREMENTS
+            if q_pat.search(query or "")
+        ]
+        # Only enforce multi-hop chain completeness when >= 2 relation groups are asked.
+        return required if len(required) >= 2 else []
+
+    def _check_multihop_completeness(
+        self,
+        query: str,
+        candidates: Sequence[Candidate],
+        combined_text: str,
+    ) -> tuple[list[str], list[str], bool]:
+        """Verify required relationship steps and basic chain connectivity.
+
+        Returns (required_labels, missing_labels, disconnected).
+        """
+        required = self._required_relations(query)
+        if not required:
+            return [], [], False
+
+        all_reasons = [r for c in candidates for r in c.reasons]
+        missing: list[str] = []
+        matched_rels: set[str] = set()
+        for label, rels, text_pat in required:
+            in_graph = any(
+                f"[{rel}]" in reason for rel in rels for reason in all_reasons
+            )
+            in_text = bool(text_pat.search(combined_text))
+            if in_graph or in_text:
+                matched_rels.update(rels)
+            else:
+                missing.append(label)
+
+        # Conservative connectivity check when graph is present and all relations matched:
+        # confirm a connected path of candidate-backed edges covers the required relations.
+        disconnected = False
+        if not missing and self.kg is not None and self.kg.node_count > 0:
+            seeds, _, _ = self.kg.link_query_entities(query)
+            if seeds:
+                cand_ids = {c.chunk.chunk_id for c in candidates}
+                cand_edges = (
+                    self.kg.edges_for_chunks(cand_ids)
+                    if hasattr(self.kg, "edges_for_chunks")
+                    else self.kg.all_edges()
+                )
+                if cand_edges:
+                    adj: dict[str, list[tuple[str, str]]] = {}
+                    for edge in cand_edges:
+                        adj.setdefault(edge.source_entity_id, []).append((edge.target_entity_id, edge.relation))
+                        adj.setdefault(edge.target_entity_id, []).append((edge.source_entity_id, edge.relation))
+                    visited: set[str] = set(seeds)
+                    stack = list(seeds)
+                    reachable_rels: set[str] = set()
+                    while stack:
+                        node = stack.pop()
+                        for nbr, rel in adj.get(node, ()):
+                            reachable_rels.add(rel)
+                            if nbr not in visited:
+                                visited.add(nbr)
+                                stack.append(nbr)
+                    for label, rels, _ in required:
+                        if not (rels & reachable_rels):
+                            disconnected = True
+                            if label not in missing:
+                                missing.append(label)
+
+        return [label for label, _, _ in required], missing, disconnected
+
     def assess(
         self,
         query: str,
@@ -276,8 +396,16 @@ class EvidenceChecker:
         has_graph_path = any(
             ("->[" in " ".join(c.reasons) or "<-[" in " ".join(c.reasons)) for c in candidates
         )
+        required_rels, missing_rels, disconnected = self._check_multihop_completeness(
+            query, candidates, combined_text
+        )
+        rel_cov = (
+            (len(required_rels) - len(missing_rels)) / len(required_rels)
+            if required_rels
+            else 1.0
+        )
         path_bonus = 1.0 if (has_graph_path or not self._looks_relational(query)) else 0.6
-        completeness = 0.45 * prov_score + 0.35 * bridge_cov + 0.20 * path_bonus
+        completeness = 0.35 * prov_score + 0.25 * bridge_cov + 0.25 * rel_cov + 0.15 * path_bonus
 
         relevance = self._normalized_relevance(candidates)
         contradictions = tuple(self._detect_contradictions(candidates, identifiers))
@@ -298,6 +426,10 @@ class EvidenceChecker:
         if cfg.require_exact_identifiers and missing_ids:
             sufficient = False
             reasons.append(f"missing_exact_identifiers:{','.join(missing_ids)}")
+        if missing_rels:
+            sufficient = False
+            tag = "disconnected_multihop_chain" if disconnected else "incomplete_multihop_chain"
+            reasons.append(f"{tag}:missing={','.join(missing_rels)}")
         if content_terms and term_cov == 0.0 and not has_strong_dense:
             sufficient = False
             reasons.append("no_query_term_overlap")
@@ -330,6 +462,9 @@ class EvidenceChecker:
                 "identifier_coverage": round(id_cov, 4),
                 "entity_coverage": round(linked_entity_cov, 4),
                 "bridge_coverage": round(bridge_cov, 4),
+                "relation_coverage": round(rel_cov, 4),
+                "missing_relations": missing_rels,
+                "disconnected_chain": disconnected,
                 "has_graph_path": has_graph_path,
             },
         )

@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine — Implementation Plan
 
-Status: planning only; no implementation or benchmark results yet.
+Status: M0–M3 implemented and verified; M4–M7 pending.
 Technical reference: Adaptive_Hybrid_GraphRAG_Technical_Reference.docx.
 This plan is also the concise product requirements document (PRD).
 

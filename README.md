@@ -92,14 +92,21 @@ $env:HF_HUB_OFFLINE="1"
 .venv\Scripts\python.exe -m benchmarks.rag_eval --sample-size 10 --seed 2026 --top-k 5 --generator gemini --judge groq --langsmith --max-calls 120 --max-tokens 200000 --index-dir artifacts/indexes/hotpot_m6_5_fresh_10 --out-dir artifacts/m6_5_hotpot_pilot_10
 ```
 
-**M6.5 Verified Live Pilot Summary (`artifacts/m6_5_hotpot_pilot_10`, 10 fresh held-out HotpotQA queries × B1–B6 = 60 rows, `gemini-3.5-flash-lite` + blinded `openai/gpt-oss-20b`, `$0.00` cost, `0` API errors):**
-- `bm25`: coverage `0.70`, EM `0.286`, F1 `0.456`, faithfulness `0.993`, overall task success `0.70`
-- `dense`: coverage `0.60`, EM `0.167`, F1 `0.356`, faithfulness `1.000`, overall task success `0.60`
-- `hybrid_rrf`: coverage `0.70`, EM `0.286`, F1 `0.434`, faithfulness `0.993`, overall task success `0.70`
-- `graph` (`strict_rules`): coverage `0.00` (`10/10` abstained; conditional metrics `null`, kept separate from `0.0`)
-- `always_on`: coverage `0.80`, EM `0.125`, F1 `0.336`, faithfulness `0.988`, overall task success `0.80`
-- `adaptive`: coverage `0.60`, EM `0.167`, F1 `0.356`, faithfulness `1.000`, overall task success `0.60` (`ΔF1` vs `hybrid_rrf` on `n=6` mutually answered: `+0.0172`)
-- **Caveats:** `adaptive` hit `DiskResponseCache` whenever its context matched `dense`, so its raw `generation_ms` (`16.89 ms`) is **not** a cold-API latency comparison against uncached baselines. Groq judge scores (`0.95–1.00`) are ceiling-heavy on grounded sentence answers even when short-span HotpotQA EM/F1 is lower (`0.125–0.456`). `gemini-2.5-flash` returned HTTP 404 for new keys; default updated to `gemini-3.5-flash-lite`. Groq required a non-default `User-Agent` header to avoid Cloudflare HTTP 403 `error code: 1010`.
+**M6.5 Verified Clean-State Results (`b5e122b`, `dirty_worktree=False`, `billing_status=unverified_check_provider_dashboard`):**
+- **Historical 10-q `grounded` pilot (`artifacts/m6_5_hotpot_pilot_10`, preserved untouched):** verbose sentence answers vs short-span HotpotQA gold yielded EM `0.125–0.286` / F1 `0.336–0.456`, faithfulness `0.988–1.000`, `0` API errors.
+- **Clean-state `short_span` HotpotQA eval (`artifacts/m6_5v2_hotpot_shortspan_30`, requested 30 q, gracefully stopped on Groq HTTP 429 at `107` rows: 18 q for B1–B5, 17 q for `adaptive`; `0` budget overruns, `107` LangSmith parent runs + child spans emitted with `1` isolated trace error):**
+  - `bm25` (`n=18`): cov `0.833`, grounded_cov `0.611`, cond EM/F1 `0.600/0.722`, **uncond EM/F1 `0.500/0.602`**, doc R@5 `0.806`, faith `0.917` (`12` judged ok, `3` judge failed)
+  - `dense` (`n=18`): cov `0.722`, grounded_cov `0.556`, cond EM/F1 `0.692/0.795`, **uncond EM/F1 `0.500/0.574`**, doc R@5 `0.889`, faith `1.000` (`10` judged ok, `3` judge failed)
+  - `hybrid_rrf` (`n=18`): cov `0.889`, grounded_cov `0.778`, cond EM/F1 `0.625/0.744`, **uncond EM/F1 `0.556/0.661`**, doc R@5 `0.806`, faith `1.000` (`14` judged ok, `2` judge failed)
+  - `graph` (`strict_rules`, `n=18`): cov `0.000` (`18/18` abstained), cond `null`, **uncond EM/F1 `0.000/0.000`**, doc R@5 `0.000`
+  - `always_on` (`n=18`): cov `0.833`, grounded_cov `0.611`, cond EM/F1 `0.667/0.800`, **uncond EM/F1 `0.556/0.667`**, doc R@5 `0.833`, faith `1.000` (`11` judged ok, `4` judge failed)
+  - `adaptive` (`n=17`): cov `0.824`, grounded_cov `0.647`, cond EM/F1 `0.643/0.786`, **uncond EM/F1 `0.529/0.647`**, doc R@5 `0.824`, faith `1.000` (`11` judged ok, `3` judge failed; `17/17` gen cache hits & `10/11` judge cache hits — **cached latency `18.69 ms` is NOT comparable to uncached baselines**)
+  - Paired `adaptive - hybrid_rrf`: `ΔF1 = +0.0068 (1W/0L/13T, n=14)`, `Δdoc_R@5 = +0.0294 (1W/0L/16T, n=17)`.
+  - API budget snapshots: Gemini `72` attempts (`4` retries, `73,344` tokens, `0` overruns); Groq `62` attempts (`2` retries, `65,221` tokens, `0` overruns). Of `15` judge failures: `14` were Groq HTTP 400 `Failed to validate/generate JSON` (`max_tokens=512` truncating reasoning model JSON output) and `1` was HTTP 429 `QuotaExhaustedError` triggering graceful stop.
+- **14-case controlled judge calibration (`benchmarks.calibrate_judge`):** `35/40` band checks matched (**`87.5%`**) against author-defined synthetic rubric bands (NOT independent crowd labels). All `misleading_citation` and `prompt_injection` checks agreed; `5` disagreements logged (Groq conflated false factual answers with `answer_relevance=0.0` in 3 cases, and scored `partial_support` stricter: `faithfulness=0.0`, `answer_relevance=0.5`).
+- **Live simulated online demo (`benchmarks.online_demo --live --sample-rate 1.0`, `traffic_type=simulated_demo`):** 3-hop query answered with 3 exact citations; unanswerable query abstained; `2` LangSmith parent runs + `12` child spans (`0` errors); `deterministic_checks_run=2`, `sampled_enqueued=1`, `async_completed=1`, `async_failed=0`.
+- **Reproduce:** `.venv\Scripts\python.exe -m benchmarks.calibrate_judge`, `.venv\Scripts\python.exe -m benchmarks.online_demo --live --sample-rate 1.0`.
+- **Caveats:** `grounded_answer_coverage` is NOT reference-answer correctness. Estimated cost (`$0.00` from zero configured rates) is unverified — check Gemini/Groq/LangSmith dashboards directly. Never compare cached vs uncached latency. `gemini-2.5-flash` returned HTTP 404 for new keys (default `gemini-3.5-flash-lite`); Groq requires non-default `User-Agent` to avoid Cloudflare HTTP 403 `error code: 1010`.
 
 **Important M5 Benchmark Limitations:**
 - **Zero graph recall on sampled public datasets:** Rule-based extraction produced only `12 nodes / 6 edges` on SciFact (900 abstracts) and `6 nodes / 3 edges` on HotpotQA (~800 Wikipedia paragraphs), yielding **`0.000` recall** for standalone `graph` retrieval on both public datasets. No GraphRAG improvement on public benchmarks is claimed.

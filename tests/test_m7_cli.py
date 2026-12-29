@@ -42,7 +42,50 @@ def test_cli_index_query_and_abstention(tmp_path: Path) -> None:
     assert abstained["citations"] == []
 
 
-def test_cli_demo_text_output() -> None:
-    out = _cmd_demo(Path("tests/fixtures/multihop_corpus"), embedder_kind="mock", as_json=False)
+def test_cli_demo_text_and_valid_json_array() -> None:
+    corpus = Path("tests/fixtures/multihop_corpus")
+    out = _cmd_demo(corpus, embedder_kind="mock", as_json=False)
     assert "MOCK — testing only" in out
     assert "ABSTAINED" in out
+
+    raw_json = _cmd_demo(corpus, embedder_kind="mock", as_json=True)
+    parsed = json.loads(raw_json)
+    assert isinstance(parsed, list)
+    assert len(parsed) == 2
+    assert parsed[0]["abstained"] is False
+    assert parsed[1]["abstained"] is True
+
+
+def test_cli_query_gemini_wires_explicit_api_budget(tmp_path: Path, monkeypatch) -> None:
+    from unittest.mock import patch
+
+    idx_dir = tmp_path / "idx"
+    _cmd_index(Path("tests/fixtures/multihop_corpus"), idx_dir, embedder_kind="mock", prune_missing=False)
+    captured: dict = {}
+
+    class _FakeGemini:
+        provider = "gemini"
+        model = "fake"
+
+        def __init__(self, *, model: str, budget=None, **kwargs):
+            captured["model"] = model
+            captured["budget"] = budget
+
+        def generate(self, req):
+            from graphrag.generation import GenerationResponse
+
+            return GenerationResponse("gemini", "fake", None, (), insufficient_evidence=True)
+
+    with patch("graphrag.cli.GeminiGenerator", _FakeGemini):
+        _cmd_query(
+            idx_dir,
+            "Which division owns the system developed by Elena's team?",
+            embedder_kind="mock",
+            provider="gemini",
+            max_calls=3,
+            max_tokens=4096,
+            as_json=True,
+        )
+    assert captured["budget"] is not None
+    assert captured["budget"].max_calls == 3
+    assert captured["budget"].max_total_tokens == 4096

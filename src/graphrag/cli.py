@@ -30,7 +30,7 @@ from graphrag.indexes import (
 )
 from graphrag.ingestion import load_corpus_documents
 from graphrag.pipeline import GraphRAGPipeline, initialize_and_sync_indexes
-from graphrag.providers import DEFAULT_GEMINI_MODEL, GeminiGenerator
+from graphrag.providers import APIBudget, DEFAULT_GEMINI_MODEL, GeminiGenerator
 from graphrag.retrieval import BM25Retriever, DenseRetriever, HybridRRFRetriever
 
 
@@ -160,6 +160,8 @@ def _cmd_query(
     provider: str = "mock",
     model: str | None = None,
     top_k: int = 5,
+    max_calls: int = 10,
+    max_tokens: int = 20_000,
     as_json: bool = False,
 ) -> str:
     store = SQLiteChunkStore(index_dir / "store.sqlite")
@@ -189,7 +191,14 @@ def _cmd_query(
             knowledge_graph=kg,
             config=cfg,
         )
-        gen = GeminiGenerator(model=cfg.generation.model) if provider == "gemini" else MockGroundedGenerator()
+        gen = (
+            GeminiGenerator(
+                model=cfg.generation.model,
+                budget=APIBudget(max_calls=max_calls, max_total_tokens=max_tokens),
+            )
+            if provider == "gemini"
+            else MockGroundedGenerator()
+        )
         pipe = GraphRAGPipeline(engine, generator=gen, generation_config=cfg.generation)
         rec = pipe.answer(question, top_k=top_k)
         return _format_record(rec, as_json=as_json)
@@ -205,7 +214,12 @@ def _cmd_demo(corpus: Path, *, embedder_kind: str = "mock", as_json: bool = Fals
             "Which division owns the system developed by Elena's team?",
             "What is the secret launch code for Mars Mission 2099?",
         ]
-        blocks = [_cmd_query(idx, q, embedder_kind=embedder_kind, provider="mock", as_json=as_json) for q in queries]
+        blocks = [
+            _cmd_query(idx, q, embedder_kind=embedder_kind, provider="mock", as_json=as_json)
+            for q in queries
+        ]
+        if as_json:
+            return json.dumps([json.loads(b) for b in blocks], indent=2)
         return "\n\n---\n\n".join(blocks)
 
 
@@ -227,6 +241,8 @@ def main(argv: list[str] | None = None) -> None:
     p_q.add_argument("--provider", choices=("mock", "gemini"), default="mock")
     p_q.add_argument("--model", default=None)
     p_q.add_argument("--top-k", type=int, default=5)
+    p_q.add_argument("--max-calls", type=int, default=10, help="Explicit API attempt budget for --provider gemini.")
+    p_q.add_argument("--max-tokens", type=int, default=20_000, help="Explicit API token budget for --provider gemini.")
     p_q.add_argument("--json", action="store_true")
 
     p_demo = sub.add_parser("demo", help="Run zero-config API-free 3-hop + abstention demo.")
@@ -246,6 +262,8 @@ def main(argv: list[str] | None = None) -> None:
                 provider=args.provider,
                 model=args.model,
                 top_k=args.top_k,
+                max_calls=args.max_calls,
+                max_tokens=args.max_tokens,
                 as_json=args.json,
             )
         )

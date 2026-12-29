@@ -1,6 +1,6 @@
 # Experimental Report — Adaptive Hybrid GraphRAG Engine
 
-All numbers below come directly from verified, committed experiment runs summarized under [docs/results/](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/docs/results/). Historical confounded runs (`m5_*`, `m6_*` one-op-limit A2) are excluded from primary conclusions and preserved only in ignored `artifacts/`.
+All numbers below come directly from verified, committed experiment runs summarized under [docs/results/](results/). Historical confounded runs (`m5_*`, `m6_*` one-op-limit A2) are excluded from primary conclusions and preserved only in ignored `artifacts/`.
 
 ## 1. Evaluation Methodology & Dataset Settings
 
@@ -83,8 +83,8 @@ Clean-state commit `9a67344` (`dirty_worktree=False`), `2,000` paired bootstrap 
 
 - **Models:** Generation `gemini-3.5-flash-lite` (Google AI Studio; `gemini-2.5-flash` returned HTTP 404 for new keys); blinded judge `openai/gpt-oss-20b` (Groq `api.groq.com`, custom `User-Agent` to avoid Cloudflare 1010); opt-in LangSmith REST base tracing (no LangChain rewrite).
 - **Billing:** `billing_status = "unverified_check_provider_dashboard"` (estimated `$0.00` from zero configured rates; never claimed as verified zero billing).
-- **Historical 10-q `grounded` pilot (`m6_5_hotpot_pilot_10`):** Sentence-style answers vs short-span HotpotQA gold gave EM `0.125–0.286` / F1 `0.336–0.456`, faithfulness `0.988–1.000`, `0` API errors.
-- **M6.5v2 `short_span` (`b5e122b`, `107` rows, graceful HTTP 429 stop; balanced `17` queries shared by all 6 strategies):**
+- **Historical 10-q `grounded` pilot (`m6_5_hotpot_pilot_10`):** `60` completed records (`34` judged `ok`, `26` abstained, `0` failed). Sentence-style answers vs short-span HotpotQA gold gave EM `0.125–0.286` / F1 `0.336–0.456`, faithfulness `0.988–1.000`.
+- **M6.5v2 `short_span` (`b5e122b`, `107` completed records: `58` judged `ok`, `34` abstained, `15` judge failed; balanced `17` queries shared by all 6 strategies):**
 
 | Strategy | n | Uncond EM/F1 | Cond EM/F1 | Cov | Grounded Cov | Doc R@5 | Judge Fail Rate |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -98,7 +98,7 @@ Clean-state commit `9a67344` (`dirty_worktree=False`), `2,000` paired bootstrap 
 - **Negative result:** On the balanced 17-query end-to-end subset, fixed `hybrid_rrf` outperformed `adaptive` and `always_on` on unconditional EM/F1 (`0.588/0.700` vs `0.529/0.647`). Also, `adaptive` had `17/17` generator cache hits (`17.3 ms` cached latency is **not** comparable to uncached baselines).
 - **Judge failures in M6.5v2 (`15` total):** `14` Groq HTTP 400 JSON validation errors caused by `max_tokens=512` truncating reasoning output + `1` HTTP 429 triggering graceful stop.
 - **Judge calibration (`m6_5_judge_calibration`):** `35/40` (`87.5%`) band agreement against author-defined synthetic rubric bands (NOT independent crowd labels). Caught `misleading_citation` and both `prompt_injection` cases; 5 disagreements logged (3 conflating false answers with `answer_relevance=0.0`, 2 stricter `partial_support` scoring).
-- **Actual response inspection ([actual_response_review.json](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/tests/fixtures/actual_response_review.json)):** 6 real M6.5v2 responses reviewed manually (not independent crowd labels).
+- **Actual response inspection ([actual_response_review.json](../tests/fixtures/actual_response_review.json)):** 6 real M6.5v2 responses reviewed manually (not independent crowd labels).
 - **M6.5v3 (`01749c1`, `PENDING`):** Fixed Groq config (`max_completion_tokens=1024`, `reasoning_effort="low"`, `reasoning_format="parsed"`, `prompt_version="v2"` separating factual correctness from topical `answer_relevance`). Live smoke test passed (`faith=0.0, ans_rel=1.0, cite=0.0`). Resuming the predetermined 30-q evaluation completed `2` rows (`bm25` judged `ok` w/ `1.0` across metrics, `indep_cr=1.0` on `bm25` & `dense`, `0` Gemini calls via cache) before hitting Groq's rolling **`100 RPD`** free-tier cap again. Full 30-q M6.5v3 remains explicitly **PENDING** quota reset.
 
 ## 5. Summary of Negative & Inconclusive Findings

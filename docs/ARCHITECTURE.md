@@ -79,21 +79,21 @@ flowchart LR
 
 | Module | Responsibility | Key Safeguards |
 |---|---|---|
-| [models.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/models.py) | Shared dataclasses (`Chunk`, `Entity`, `Edge`, `Candidate`, `RetrievalTrace`, `QueryResult`) and `Retriever` protocol | Canonical IDs across all layers |
-| [config.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/config.py) | `RouterConfig`, `EvidenceConfig`, `BudgetConfig`, `ContextConfig`, `GenerationConfig` | `allow_escalation`, `answer_style="grounded"|"short_span"` |
-| [ingestion.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/ingestion.py) | TXT/MD/HTML parsing, text normalization, content-aware chunk IDs, token-aware chunking | Splits oversized atoms/Unicode; never silently truncates |
-| [indexes.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/indexes.py) | SQLite FTS5/BM25 store, NumPy exact vector search, lazy CPU `transformers` embedder | `schema_version=3` checksummed vectors (`allow_pickle=False`); strict model/revision checks |
-| [graph.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/graph.py) | `NetworkX MultiDiGraph`, rule extractors, query-driven entity linker, `GraphRetriever` | Cooperative hop/node/edge/heap/time budgets; checksummed JSON; `strict_rules` default |
-| [retrieval.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/retrieval.py) | `BM25Retriever`, `DenseRetriever`, `HybridRRFRetriever`, `reciprocal_rank_fusion()` | Preserves raw retriever scores and graph paths through fusion |
-| [routing.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/routing.py) | Deterministic `RuleRouter` | Records triggered rules and initial route |
-| [evidence.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/evidence.py) | Explainable `EvidenceChecker` | Rejects partial multi-hop chains; excludes associative `MENTIONS` from factual chain proof |
-| [engine.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/engine.py) | `AdaptiveRetrievalEngine` | Reuses results; tracks `budget_exceeded` and `stop_reason`; abstains when insufficient |
-| [generation.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/generation.py) | Full-budget context builder, grounded/short-span prompts, mock & HTTP adapters, citation validator | Delimiter escaping; post-prune compatibility; structural != semantic entailment |
-| [pipeline.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/pipeline.py) | `GraphRAGPipeline`, `execute_grounded_stage()`, `initialize_and_sync_indexes()` | Never invokes generator on abstention; revalidates evidence post-pruning |
-| [providers.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/providers.py) | `GeminiGenerator`, `GroqJudge`, `APIBudget`, `DiskResponseCache` | Thread-safe retry-counting budget; malformed-token reconciliation; secret-safe errors |
-| [observability.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/observability.py) | `LangSmithTracer` (REST only), `OnlineEvaluator` | Disabled default; parent + 6 child spans; explicit `timing_mode`; bounded async queue |
-| [eval_metrics.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/eval_metrics.py) | `exact_match`, `token_f1`, `JudgeEvaluation`, `aggregate_e2e_rows()` | Conditional vs unconditional EM/F1; `grounded_answer_coverage`; cache-separated latency |
-| [cli.py](file:///D:/projects/Adaptive-Hybrid-GraphRAG-Engine/src/graphrag/cli.py) | Minimal zero-dependency CLI (`index`, `query`, `demo`) | API-free mock default with explicit testing-only notice |
+| [models.py](../src/graphrag/models.py) | Shared dataclasses (`Chunk`, `Entity`, `Edge`, `Candidate`, `RetrievalTrace`, `QueryResult`) and `Retriever` protocol | Canonical IDs across all layers |
+| [config.py](../src/graphrag/config.py) | `RouterConfig`, `EvidenceConfig`, `BudgetConfig`, `ContextConfig`, `GenerationConfig` | `allow_escalation`, `answer_style="grounded"|"short_span"` |
+| [ingestion.py](../src/graphrag/ingestion.py) | TXT/MD/HTML parsing, text normalization, content-aware chunk IDs, token-aware chunking | Splits oversized atoms/Unicode; never silently truncates |
+| [indexes.py](../src/graphrag/indexes.py) | SQLite FTS5/BM25 store, NumPy exact vector search, lazy CPU `transformers` embedder | `schema_version=3` checksummed vectors (`allow_pickle=False`); strict model/revision checks |
+| [graph.py](../src/graphrag/graph.py) | `NetworkX MultiDiGraph`, rule extractors, query-driven entity linker, `GraphRetriever` | Cooperative hop/node/edge/heap/time budgets; checksummed JSON; `strict_rules` default |
+| [retrieval.py](../src/graphrag/retrieval.py) | `BM25Retriever`, `DenseRetriever`, `HybridRRFRetriever`, `reciprocal_rank_fusion()` | Preserves raw retriever scores and graph paths through fusion |
+| [routing.py](../src/graphrag/routing.py) | Deterministic `RuleRouter` | Records triggered rules and initial route |
+| [evidence.py](../src/graphrag/evidence.py) | Explainable `EvidenceChecker` | Rejects partial multi-hop chains; excludes associative `MENTIONS` from factual chain proof |
+| [engine.py](../src/graphrag/engine.py) | `AdaptiveRetrievalEngine` | Reuses results; tracks `budget_exceeded` and `stop_reason`; abstains when insufficient |
+| [generation.py](../src/graphrag/generation.py) | Full-budget context builder, grounded/short-span prompts, mock & HTTP adapters, citation validator | Delimiter escaping; post-prune compatibility; structural != semantic entailment |
+| [pipeline.py](../src/graphrag/pipeline.py) | `GraphRAGPipeline`, `execute_grounded_stage()`, `initialize_and_sync_indexes()` | Never invokes generator on abstention; revalidates evidence post-pruning |
+| [providers.py](../src/graphrag/providers.py) | `GeminiGenerator`, `GroqJudge`, `APIBudget`, `DiskResponseCache` | Thread-safe retry-counting budget; malformed-token reconciliation; secret-safe errors |
+| [observability.py](../src/graphrag/observability.py) | `LangSmithTracer` (REST only), `OnlineEvaluator` | Disabled default; parent + 6 child spans; explicit `timing_mode`; bounded async queue |
+| [eval_metrics.py](../src/graphrag/eval_metrics.py) | `exact_match`, `token_f1`, `JudgeEvaluation`, `aggregate_e2e_rows()` | Conditional vs unconditional EM/F1; `grounded_answer_coverage`; cache-separated latency |
+| [cli.py](../src/graphrag/cli.py) | Minimal zero-dependency CLI (`index`, `query`, `demo`) | API-free mock default with explicit testing-only notice |
 
 ## 4. Key Architectural Contracts & Security Boundaries
 

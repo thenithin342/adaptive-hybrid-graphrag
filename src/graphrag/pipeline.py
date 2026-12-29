@@ -21,6 +21,7 @@ from graphrag.generation import (
     build_grounded_prompt,
     create_generator,
     validate_citations,
+    validate_generation_response,
 )
 from graphrag.graph import KnowledgeGraph
 from graphrag.indexes import (
@@ -192,6 +193,7 @@ class GraphRAGPipeline:
         )
         notes.append(
             f"context:chunks={len(context.chunks)}:tokens={context.evidence_tokens}:"
+            f"overhead={context.overhead_tokens}:source={context.token_count_source}:"
             f"exact={context.is_exact_token_count}:dropped={len(context.dropped_chunk_ids)}"
         )
 
@@ -211,6 +213,46 @@ class GraphRAGPipeline:
                         escalated=base_trace.escalated,
                         stop_reason=context.insufficient_reason,
                         sufficiency_score=base_trace.sufficiency_score,
+                        elapsed_ms=total_ms,
+                        notes=tuple(notes),
+                    ),
+                    abstained=True,
+                ),
+                retrieval_record=rec,
+                context=context,
+                generator_invoked=False,
+                retrieval_ms=retrieval_ms,
+                generation_ms=0.0,
+                total_ms=total_ms,
+            )
+
+        # Revalidate evidence sufficiency against ONLY the surviving context chunks.
+        selected_ids = context.chunk_map
+        surviving_candidates = [
+            c for c in rec.result.candidates if c.chunk.chunk_id in selected_ids
+        ]
+        post_prune = self.engine.evidence_checker.assess(
+            query,
+            surviving_candidates,
+            expected_bridge_chunk_ids=bridge_ids,
+        )
+        if not post_prune.sufficient:
+            prune_reason = ",".join(post_prune.reasons) or "insufficient_after_pruning"
+            notes.append(f"context_evidence_insufficient:{prune_reason}")
+            notes.append("generator:skipped_context_evidence_insufficient")
+            total_ms = (self.clock() - t_start) * 1000
+            return PipelineRunRecord(
+                result=QueryResult(
+                    query=query,
+                    answer=None,
+                    citations=(),
+                    candidates=rec.result.candidates,
+                    trace=RetrievalTrace(
+                        initial_route=base_trace.initial_route,
+                        strategies_used=base_trace.strategies_used,
+                        escalated=base_trace.escalated,
+                        stop_reason="context_evidence_insufficient",
+                        sufficiency_score=post_prune.score,
                         elapsed_ms=total_ms,
                         notes=tuple(notes),
                     ),
@@ -258,6 +300,35 @@ class GraphRAGPipeline:
                 total_ms=total_ms,
             )
         gen_ms = (self.clock() - gen_t0) * 1000
+        resp_ok, resp_errors = validate_generation_response(gen_resp)
+        if not resp_ok:
+            notes.append(f"generator_invalid_response:{','.join(resp_errors)}")
+            total_ms = (self.clock() - t_start) * 1000
+            return PipelineRunRecord(
+                result=QueryResult(
+                    query=query,
+                    answer=None,
+                    citations=(),
+                    candidates=rec.result.candidates,
+                    trace=RetrievalTrace(
+                        initial_route=base_trace.initial_route,
+                        strategies_used=base_trace.strategies_used,
+                        escalated=base_trace.escalated,
+                        stop_reason="generation_failed:InvalidResponse",
+                        sufficiency_score=base_trace.sufficiency_score,
+                        elapsed_ms=total_ms,
+                        notes=tuple(notes),
+                    ),
+                    abstained=True,
+                ),
+                retrieval_record=rec,
+                context=context,
+                generation_response=None,
+                generator_invoked=True,
+                retrieval_ms=retrieval_ms,
+                generation_ms=gen_ms,
+                total_ms=total_ms,
+            )
         notes.append(
             f"generator:provider={gen_resp.provider}:model={gen_resp.model}:ms={gen_ms:.2f}"
         )

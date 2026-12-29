@@ -3,7 +3,7 @@
 ## Read first
 - PLAN.md is the source of truth for requirements, milestones and acceptance criteria.
 - Adaptive_Hybrid_GraphRAG_Technical_Reference.docx explains the research motivations, architecture, alternatives, metrics and interview questions.
-- Current status: M0–M6.5 implemented and verified; next milestone is M7 (final docs, clean-install verification, optional UI, resume claims from measured results).
+- Current status: M0–M7 complete and verified (full 30-q M6.5v3 re-judging explicitly pending Groq 100 RPD free-tier reset; resumable with zero extra Gemini calls).
 - Continue one verified milestone at a time starting from the next unchecked milestone in PLAN.md.
 
 ## Constraints
@@ -30,8 +30,9 @@
   - M4 implemented & hardened, committed and pushed to `origin/main` (`01c8b7b`: `fix: enforce grounded context integrity and generation response validation`, on top of `cb46486`).
   - M5 implemented & methodologically hardened, committed and pushed to `origin/main` (`f65dac1`: `fix: ensure fair benchmark evaluation and corpus cache reproducibility`).
   - M6 implemented & audited (`1f075a8`, plus pure-fallback `A2` & manifest fix `9a67344`, docs `9760c0a`).
-  - M6.5 implemented & hardened (`84880f3`, `fbd813e`, `b5e122b`, final M6.5v3 fixes `01749c1`): `src/graphrag/env.py`, `src/graphrag/eval_metrics.py`, `src/graphrag/providers.py` (Groq `max_completion_tokens=1024`, `reasoning_effort="low"`, `reasoning_format="parsed"`, `v2` rubric separating factual correctness from topical `answer_relevance`, `judge_config_snapshot()`), `src/graphrag/observability.py` (explicit `timing_mode="measured"|"retrospective_summary"` on parent + 6 child spans), `src/graphrag/pipeline.py`, `benchmarks/rag_eval.py` (full judge-config `experiment_fingerprint`, rejects legacy missing-fingerprint manifests, `--predetermined-manifest`, `--cr-sample-size` independent context relevance, `balanced_common_subset`), `benchmarks/calibrate_judge.py`, `benchmarks/online_demo.py`, `tests/fixtures/judge_calibration_cases.json`, `tests/fixtures/actual_response_review.json`, `tests/test_m6_5_eval_observability.py`.
-- Next: M7 final documentation, clean-install verification from scratch, and evidence-backed resume bullets (optional M6.5v3 resume once Groq 100 RPD window resets).
+  - M6.5 implemented & hardened (`84880f3`, `fbd813e`, `b5e122b`, final M6.5v3 fixes `01749c1`, docs `f614829`).
+  - M7 complete: `src/graphrag/cli.py` (zero-dep `index`/`query`/`demo`, mock default), `tests/test_m7_cli.py`, `docs/ARCHITECTURE.md`, `docs/EXPERIMENTAL_REPORT.md`, `docs/INTERVIEW_GUIDE.md` (with 3 evidence-backed resume bullets), `docs/results/` (15 sanitized JSON summaries/manifests, `206.2 KB`, zero secrets), finalized `README.md` / `PLAN.md`.
+- Next: Optional M6.5v3 resume once Groq `100 RPD` daily window resets (exact command in `README.md`). Project M0–M7 is complete.
 - Decisions locked: Python 3.12 via `uv` (`uv.lock` verified via `uv lock --check`); API-free `MockGroundedGenerator` default; FastAPI deferred; CPU-only (`torch==2.16.0+cpu`); `transformers` mean-pooling embedder pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`; NumPy exact vector search; `NetworkX MultiDiGraph` checksummed JSON persistence; `strict_rules` default (`extended_with_mentions` experimental only); explicit vs associative edges strictly separated.
 - Tests/benchmarks:
   - Offline suite (`.venv`, no `PYTHONPATH`): `.venv\Scripts\python.exe -m pytest -v` → `66 passed, 1 deselected in 6.23s`.

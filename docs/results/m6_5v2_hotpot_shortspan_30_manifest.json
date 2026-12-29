@@ -1,0 +1,213 @@
+{
+  "experiment_id": "m6_5_bed8ae8d0a5e",
+  "experiment_fingerprint": "bed8ae8d0a5e0f5ef7ab9dc2843126ee1d5a6f41be2ef0ac2a14e1236cec7060",
+  "fingerprint_payload": {
+    "dataset_sha256": "e3da074df24e8369009918aa5cdbdd254dadcde4c63f7569d36afd6f2268caa8",
+    "query_ids": [
+      "hotpotqa_fresh:5a7228f655429971e9dc9312",
+      "hotpotqa_fresh:5a7605f85542994ccc91868d",
+      "hotpotqa_fresh:5a77174f55429966f1a36c4c",
+      "hotpotqa_fresh:5a7736d85542994aec3b722b",
+      "hotpotqa_fresh:5a79257b55429974737f79a7",
+      "hotpotqa_fresh:5a7e08305542995f4f4023ab",
+      "hotpotqa_fresh:5a7e1a5455429965cec5ea5f",
+      "hotpotqa_fresh:5a7e513a5542994959419996",
+      "hotpotqa_fresh:5a84574455429933447460e6",
+      "hotpotqa_fresh:5a85fc995542996432c5715f",
+      "hotpotqa_fresh:5a8720885542991e771816d8",
+      "hotpotqa_fresh:5a8838635542997e5c09a5a9",
+      "hotpotqa_fresh:5a89ec7b5542992e4fca8483",
+      "hotpotqa_fresh:5a8b3af455429971feec467b",
+      "hotpotqa_fresh:5a8b7dab5542997f31a41d4c",
+      "hotpotqa_fresh:5a8f84505542992414482aef",
+      "hotpotqa_fresh:5a9057795542990a984935f7",
+      "hotpotqa_fresh:5ab5c31b554299488d4d9a19",
+      "hotpotqa_fresh:5abfb4235542990832d3a1ca",
+      "hotpotqa_fresh:5ac11037554299294b21907a",
+      "hotpotqa_fresh:5ac26eed55429951e9e685bf",
+      "hotpotqa_fresh:5ac32b565542995ef918c154",
+      "hotpotqa_fresh:5ac434ed554299204fd21f09",
+      "hotpotqa_fresh:5ac448185542995c82c4ad1b",
+      "hotpotqa_fresh:5ac4f12d55429924173fb4f6",
+      "hotpotqa_fresh:5adce12e5542990d50227d4f",
+      "hotpotqa_fresh:5ae0132d55429925eb1afc00",
+      "hotpotqa_fresh:5ae224da554299234fd043ee",
+      "hotpotqa_fresh:5ae3205c55429928c423961e",
+      "hotpotqa_fresh:5ae4606c5542996836b02c91"
+    ],
+    "corpus_fingerprint": "263f4eba21ed9b7960bf31bf1575164e444d549d9e87437ee1b3891e6a11e740",
+    "index_config_fingerprint": "4fe9346de284b72e02bdd2cbb2195c94454712823f166a6d35d47433cf8a94a0",
+    "generator_provider": "gemini",
+    "generator_model": "gemini-3.5-flash-lite",
+    "judge_provider": "groq",
+    "judge_model": "openai/gpt-oss-20b",
+    "answer_style": "short_span",
+    "generation_prompt_sha256": "3c6d5cb8573b42b72447e645d976b031c3e48d001fca8fa03791193595dd199f",
+    "judge_prompt_sha256": "a383c8c7f7db06c89d079f7f8266b36a5babf942c5bfe7fc927eea735ff7e43c",
+    "top_k": 5,
+    "eval_context_relevance": false,
+    "engine_config": {
+      "router": {
+        "prefer_bm25_on_identifiers": true,
+        "prefer_graph_on_multihop_cues": true,
+        "prefer_dense_on_paraphrase": true,
+        "short_keyword_max_tokens": 4
+      },
+      "evidence": {
+        "relevance_weight": 0.4,
+        "coverage_weight": 0.35,
+        "completeness_weight": 0.25,
+        "sufficiency_threshold": 0.62,
+        "min_bm25_relevance": 1.5,
+        "bm25_saturation": 8.0,
+        "min_dense_cosine": 0.35,
+        "min_rrf_score": 0.015,
+        "min_graph_score": 0.4,
+        "require_exact_identifiers": true,
+        "require_all_linked_entities": false,
+        "abstain_on_contradiction": true
+      },
+      "budget": {
+        "max_retrieval_ops": 3,
+        "max_time_ms": 250.0,
+        "top_k": 5,
+        "rrf_k": 60,
+        "preserve_graph_bridges": true,
+        "max_bridge_chunks": 3,
+        "allow_escalation": true,
+        "escalation_order": [
+          "bm25",
+          "dense",
+          "graph"
+        ]
+      },
+      "context": {
+        "max_context_tokens": 1536,
+        "prompt_overhead_tokens": 160,
+        "reserved_output_tokens": 256,
+        "require_bridge_chunks": true
+      },
+      "generation": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "timeout_s": 30.0,
+        "temperature": 0.0,
+        "answer_style": "short_span",
+        "api_key_env": "GRAPHRAG_LLM_API_KEY",
+        "base_url_env": "GRAPHRAG_LLM_BASE_URL"
+      }
+    }
+  },
+  "commit_sha": "b5e122b4f3ff3aa393e364cf294c5dec9937bec3",
+  "dirty_worktree": false,
+  "command": "D:\\projects\\Adaptive-Hybrid-GraphRAG-Engine\\benchmarks\\rag_eval.py --sample-size 30 --seed 2027 --top-k 5 --answer-style short_span --generator gemini --judge groq --judge-pace-s 6.2 --langsmith --max-calls 80 --max-tokens 180000 --index-dir artifacts/indexes/hotpot_m6_5v2_fresh_30 --out-dir artifacts/m6_5v2_hotpot_shortspan_30",
+  "generator_provider": "gemini",
+  "generator_model": "gemini-3.5-flash-lite",
+  "judge_provider": "groq",
+  "judge_model": "openai/gpt-oss-20b",
+  "langsmith_enabled": true,
+  "langsmith_project": "adaptive-hybrid-graphrag",
+  "langsmith_run_count": 107,
+  "langsmith_error_count": 1,
+  "top_k": 5,
+  "corpus_fingerprint": "263f4eba21ed9b7960bf31bf1575164e444d549d9e87437ee1b3891e6a11e740",
+  "index_config_fingerprint": "4fe9346de284b72e02bdd2cbb2195c94454712823f166a6d35d47433cf8a94a0",
+  "generation_prompt_sha256": "3c6d5cb8573b42b72447e645d976b031c3e48d001fca8fa03791193595dd199f",
+  "judge_prompt_sha256": "a383c8c7f7db06c89d079f7f8266b36a5babf942c5bfe7fc927eea735ff7e43c",
+  "query_ids": [
+    "hotpotqa_fresh:5a7228f655429971e9dc9312",
+    "hotpotqa_fresh:5a7605f85542994ccc91868d",
+    "hotpotqa_fresh:5a77174f55429966f1a36c4c",
+    "hotpotqa_fresh:5a7736d85542994aec3b722b",
+    "hotpotqa_fresh:5a79257b55429974737f79a7",
+    "hotpotqa_fresh:5a7e08305542995f4f4023ab",
+    "hotpotqa_fresh:5a7e1a5455429965cec5ea5f",
+    "hotpotqa_fresh:5a7e513a5542994959419996",
+    "hotpotqa_fresh:5a84574455429933447460e6",
+    "hotpotqa_fresh:5a85fc995542996432c5715f",
+    "hotpotqa_fresh:5a8720885542991e771816d8",
+    "hotpotqa_fresh:5a8838635542997e5c09a5a9",
+    "hotpotqa_fresh:5a89ec7b5542992e4fca8483",
+    "hotpotqa_fresh:5a8b3af455429971feec467b",
+    "hotpotqa_fresh:5a8b7dab5542997f31a41d4c",
+    "hotpotqa_fresh:5a8f84505542992414482aef",
+    "hotpotqa_fresh:5a9057795542990a984935f7",
+    "hotpotqa_fresh:5ab5c31b554299488d4d9a19",
+    "hotpotqa_fresh:5abfb4235542990832d3a1ca",
+    "hotpotqa_fresh:5ac11037554299294b21907a",
+    "hotpotqa_fresh:5ac26eed55429951e9e685bf",
+    "hotpotqa_fresh:5ac32b565542995ef918c154",
+    "hotpotqa_fresh:5ac434ed554299204fd21f09",
+    "hotpotqa_fresh:5ac448185542995c82c4ad1b",
+    "hotpotqa_fresh:5ac4f12d55429924173fb4f6",
+    "hotpotqa_fresh:5adce12e5542990d50227d4f",
+    "hotpotqa_fresh:5ae0132d55429925eb1afc00",
+    "hotpotqa_fresh:5ae224da554299234fd043ee",
+    "hotpotqa_fresh:5ae3205c55429928c423961e",
+    "hotpotqa_fresh:5ae4606c5542996836b02c91"
+  ],
+  "engine_config": {
+    "router": {
+      "prefer_bm25_on_identifiers": true,
+      "prefer_graph_on_multihop_cues": true,
+      "prefer_dense_on_paraphrase": true,
+      "short_keyword_max_tokens": 4
+    },
+    "evidence": {
+      "relevance_weight": 0.4,
+      "coverage_weight": 0.35,
+      "completeness_weight": 0.25,
+      "sufficiency_threshold": 0.62,
+      "min_bm25_relevance": 1.5,
+      "bm25_saturation": 8.0,
+      "min_dense_cosine": 0.35,
+      "min_rrf_score": 0.015,
+      "min_graph_score": 0.4,
+      "require_exact_identifiers": true,
+      "require_all_linked_entities": false,
+      "abstain_on_contradiction": true
+    },
+    "budget": {
+      "max_retrieval_ops": 3,
+      "max_time_ms": 250.0,
+      "top_k": 5,
+      "rrf_k": 60,
+      "preserve_graph_bridges": true,
+      "max_bridge_chunks": 3,
+      "allow_escalation": true,
+      "escalation_order": [
+        "bm25",
+        "dense",
+        "graph"
+      ]
+    },
+    "context": {
+      "max_context_tokens": 1536,
+      "prompt_overhead_tokens": 160,
+      "reserved_output_tokens": 256,
+      "require_bridge_chunks": true
+    },
+    "generation": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "timeout_s": 30.0,
+      "temperature": 0.0,
+      "answer_style": "short_span",
+      "api_key_env": "GRAPHRAG_LLM_API_KEY",
+      "base_url_env": "GRAPHRAG_LLM_BASE_URL"
+    }
+  },
+  "platform": {
+    "system": "Windows",
+    "python": "3.12.13",
+    "cpus": 16
+  },
+  "limitations": [
+    "Fresh HotpotQA subset is pooled distractor context, not full Wikipedia open-domain retrieval.",
+    "Failed, unjudged, and abstained queries are excluded from conditional means; unconditional_quality counts unanswered rows as 0.0.",
+    "grounded_answer_coverage measures answered + valid citations + faithfulness>=0.7, NOT reference-answer correctness.",
+    "Estimated cost uses configured rates only; verify actual charges on provider dashboards.",
+    "Do not compare cached generation/judge latency against uncached latency.",
+    "Structural citation validity does not guarantee semantic factual entailment."
+  ]
+}

@@ -1,0 +1,1813 @@
+{
+  "dataset": "tech_supplemental",
+  "setting": "synthetic_supplemental",
+  "version": "v1",
+  "split": "test",
+  "top_k": 3,
+  "overall_query_count": 6,
+  "cold_model_load_ms": 23401.25,
+  "build_stats": {
+    "reused_vectors": true,
+    "config_rebuilt": false,
+    "pruned_docs": 0,
+    "corpus_fingerprint": "cbc7aad1fc334d92f8e959cacf9883f2f014d00c290d71b80c7709824f5add83",
+    "config_fingerprint": "4fe9346de284b72e02bdd2cbb2195c94454712823f166a6d35d47433cf8a94a0",
+    "docs_total": 4,
+    "docs_indexed_now": 0,
+    "chunks_total": 6,
+    "chunks_indexed_now": 0,
+    "max_embed_batch_seen": 0,
+    "graph_nodes": 5,
+    "graph_edges": 4,
+    "index_build_ms": 0.0,
+    "graph_build_ms": 9.24,
+    "index_disk_mib": 0.068,
+    "rss_start_mib": 425.73,
+    "rss_after_index_mib": 426.41,
+    "peak_rss_mib": 433.73,
+    "chunk_batch_size": 32
+  },
+  "by_strategy": {
+    "bm25": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.9167
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.9167
+      },
+      "abstention_policy": {
+        "false_abstentions": 1,
+        "false_abstention_rate": 0.25,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 1.167,
+      "avg_unique_docs": 1.167,
+      "latency": {
+        "mean_ms": 2.246,
+        "median_ms": 1.772,
+        "p95_ms": 4.625
+      },
+      "avg_retrieval_ops": 1.0,
+      "escalation_rate": 0.0,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "bm25": 6
+      },
+      "stop_reasons": {
+        "completed": 6
+      }
+    },
+    "dense": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "abstention_policy": {
+        "false_abstentions": 0,
+        "false_abstention_rate": 0.0,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 3.0,
+      "avg_unique_docs": 2.5,
+      "latency": {
+        "mean_ms": 36.671,
+        "median_ms": 23.54,
+        "p95_ms": 83.13
+      },
+      "avg_retrieval_ops": 1.0,
+      "escalation_rate": 0.0,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "dense": 6
+      },
+      "stop_reasons": {
+        "completed": 6
+      }
+    },
+    "hybrid_rrf": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "abstention_policy": {
+        "false_abstentions": 0,
+        "false_abstention_rate": 0.0,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 3.0,
+      "avg_unique_docs": 2.5,
+      "latency": {
+        "mean_ms": 36.538,
+        "median_ms": 25.741,
+        "p95_ms": 75.735
+      },
+      "avg_retrieval_ops": 2.0,
+      "escalation_rate": 0.0,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "hybrid_rrf": 6
+      },
+      "stop_reasons": {
+        "completed": 6
+      }
+    },
+    "graph": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 0.25,
+        "mrr_at_k": 0.25,
+        "ndcg_at_k": 0.25,
+        "all_evidence_recall": 0.25,
+        "supporting_document_f1": 0.1667
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 0.25,
+        "all_evidence_recall": 0.25,
+        "supporting_document_f1": 0.1667
+      },
+      "abstention_policy": {
+        "false_abstentions": 3,
+        "false_abstention_rate": 0.75,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 0.667,
+      "avg_unique_docs": 0.667,
+      "latency": {
+        "mean_ms": 0.863,
+        "median_ms": 0.237,
+        "p95_ms": 2.522
+      },
+      "avg_retrieval_ops": 1.0,
+      "escalation_rate": 0.0,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "graph": 6
+      },
+      "stop_reasons": {
+        "completed": 6
+      }
+    },
+    "always_on": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.5833
+      },
+      "abstention_policy": {
+        "false_abstentions": 0,
+        "false_abstention_rate": 0.0,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 3.0,
+      "avg_unique_docs": 2.5,
+      "latency": {
+        "mean_ms": 25.803,
+        "median_ms": 26.144,
+        "p95_ms": 27.204
+      },
+      "avg_retrieval_ops": 3.0,
+      "escalation_rate": 0.0,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "always_on": 6
+      },
+      "stop_reasons": {
+        "completed": 6
+      }
+    },
+    "adaptive": {
+      "count": 6,
+      "answerable_count": 4,
+      "unanswerable_count": 2,
+      "strict_top_k": {
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.7083
+      },
+      "expanded_context": {
+        "expanded_cases": 0,
+        "recall_at_k": 1.0,
+        "all_evidence_recall": 1.0,
+        "supporting_document_f1": 0.7083
+      },
+      "abstention_policy": {
+        "false_abstentions": 0,
+        "false_abstention_rate": 0.0,
+        "false_acceptances": 1,
+        "false_acceptance_rate": 0.5,
+        "accepted_missing_evidence": 0,
+        "accepted_missing_evidence_rate": 0.0
+      },
+      "avg_retrieved_chunks": 2.333,
+      "avg_unique_docs": 2.0,
+      "latency": {
+        "mean_ms": 13.142,
+        "median_ms": 12.309,
+        "p95_ms": 25.73
+      },
+      "avg_retrieval_ops": 1.333,
+      "escalation_rate": 0.1667,
+      "budget_overruns": 0,
+      "initial_routes": {
+        "bm25": 1,
+        "dense": 3,
+        "graph": 2
+      },
+      "stop_reasons": {
+        "max_retrieval_ops": 1,
+        "sufficient_evidence": 5
+      }
+    }
+  },
+  "by_query_type": {
+    "exact_id": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 1.0,
+        "avg_unique_docs": 1.0,
+        "latency": {
+          "mean_ms": 5.534,
+          "median_ms": 5.534,
+          "p95_ms": 5.534
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 102.856,
+          "median_ms": 102.856,
+          "p95_ms": 102.856
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 92.05,
+          "median_ms": 92.05,
+          "p95_ms": 92.05
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 0.0,
+          "mrr_at_k": 0.0,
+          "ndcg_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 1,
+          "false_abstention_rate": 1.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 0.0,
+        "avg_unique_docs": 0.0,
+        "latency": {
+          "mean_ms": 0.131,
+          "median_ms": 0.131,
+          "p95_ms": 0.131
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 27.004,
+          "median_ms": 27.004,
+          "p95_ms": 27.004
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 1.0,
+        "avg_unique_docs": 1.0,
+        "latency": {
+          "mean_ms": 2.116,
+          "median_ms": 2.116,
+          "p95_ms": 2.116
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "sufficient_evidence": 1
+        }
+      }
+    },
+    "exact_path": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 1.0,
+        "avg_unique_docs": 1.0,
+        "latency": {
+          "mean_ms": 1.481,
+          "median_ms": 1.481,
+          "p95_ms": 1.481
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 23.092,
+          "median_ms": 23.092,
+          "p95_ms": 23.092
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 26.369,
+          "median_ms": 26.369,
+          "p95_ms": 26.369
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 0.0,
+          "mrr_at_k": 0.0,
+          "ndcg_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 1,
+          "false_abstention_rate": 1.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 0.0,
+        "avg_unique_docs": 0.0,
+        "latency": {
+          "mean_ms": 0.16,
+          "median_ms": 0.16,
+          "p95_ms": 0.16
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 23.078,
+          "median_ms": 23.078,
+          "p95_ms": 23.078
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 22.257,
+          "median_ms": 22.257,
+          "p95_ms": 22.257
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "sufficient_evidence": 1
+        }
+      }
+    },
+    "multi_hop": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 1.893,
+          "median_ms": 1.893,
+          "p95_ms": 1.893
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 23.952,
+          "median_ms": 23.952,
+          "p95_ms": 23.952
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 24.46,
+          "median_ms": 24.46,
+          "p95_ms": 24.46
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 2.839,
+          "median_ms": 2.839,
+          "p95_ms": 2.839
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 27.27,
+          "median_ms": 27.27,
+          "p95_ms": 27.27
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.6667
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 2.361,
+          "median_ms": 2.361,
+          "p95_ms": 2.361
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "sufficient_evidence": 1
+        }
+      }
+    },
+    "partially_answerable": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 1.651,
+          "median_ms": 1.651,
+          "p95_ms": 1.651
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 23.741,
+          "median_ms": 23.741,
+          "p95_ms": 23.741
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 24.445,
+          "median_ms": 24.445,
+          "p95_ms": 24.445
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 1.572,
+          "median_ms": 1.572,
+          "p95_ms": 1.572
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 27.004,
+          "median_ms": 27.004,
+          "p95_ms": 27.004
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 1,
+          "false_acceptance_rate": 1.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 2.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 2.032,
+          "median_ms": 2.032,
+          "p95_ms": 2.032
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "sufficient_evidence": 1
+        }
+      }
+    },
+    "semantic_paraphrase": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 1.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 1,
+          "false_abstention_rate": 1.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 1.0,
+        "avg_unique_docs": 1.0,
+        "latency": {
+          "mean_ms": 1.898,
+          "median_ms": 1.898,
+          "p95_ms": 1.898
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 23.046,
+          "median_ms": 23.046,
+          "p95_ms": 23.046
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 26.791,
+          "median_ms": 26.791,
+          "p95_ms": 26.791
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 0.0,
+          "mrr_at_k": 0.0,
+          "ndcg_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 0.0,
+          "all_evidence_recall": 0.0,
+          "supporting_document_f1": 0.0
+        },
+        "abstention_policy": {
+          "false_abstentions": 1,
+          "false_abstention_rate": 1.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 0.0,
+        "avg_unique_docs": 0.0,
+        "latency": {
+          "mean_ms": 0.283,
+          "median_ms": 0.283,
+          "p95_ms": 0.283
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 25.18,
+          "median_ms": 25.18,
+          "p95_ms": 25.18
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 1,
+        "unanswerable_count": 0,
+        "strict_top_k": {
+          "recall_at_k": 1.0,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": 1.0,
+          "all_evidence_recall": 1.0,
+          "supporting_document_f1": 0.5
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": 0.0,
+          "false_acceptances": 0,
+          "false_acceptance_rate": null,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": 0.0
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 3.0,
+        "latency": {
+          "mean_ms": 23.672,
+          "median_ms": 23.672,
+          "p95_ms": 23.672
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "sufficient_evidence": 1
+        }
+      }
+    },
+    "unanswerable": {
+      "bm25": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 0.0,
+        "avg_unique_docs": 0.0,
+        "latency": {
+          "mean_ms": 1.018,
+          "median_ms": 1.018,
+          "p95_ms": 1.018
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "bm25": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "dense": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 23.339,
+          "median_ms": 23.339,
+          "p95_ms": 23.339
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "hybrid_rrf": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 25.113,
+          "median_ms": 25.113,
+          "p95_ms": 25.113
+        },
+        "avg_retrieval_ops": 2.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "hybrid_rrf": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "graph": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 0.0,
+        "avg_unique_docs": 0.0,
+        "latency": {
+          "mean_ms": 0.192,
+          "median_ms": 0.192,
+          "p95_ms": 0.192
+        },
+        "avg_retrieval_ops": 1.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "graph": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "always_on": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 25.284,
+          "median_ms": 25.284,
+          "p95_ms": 25.284
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 0.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "always_on": 1
+        },
+        "stop_reasons": {
+          "completed": 1
+        }
+      },
+      "adaptive": {
+        "count": 1,
+        "answerable_count": 0,
+        "unanswerable_count": 1,
+        "strict_top_k": {
+          "recall_at_k": null,
+          "mrr_at_k": null,
+          "ndcg_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "expanded_context": {
+          "expanded_cases": 0,
+          "recall_at_k": null,
+          "all_evidence_recall": null,
+          "supporting_document_f1": null
+        },
+        "abstention_policy": {
+          "false_abstentions": 0,
+          "false_abstention_rate": null,
+          "false_acceptances": 0,
+          "false_acceptance_rate": 0.0,
+          "accepted_missing_evidence": 0,
+          "accepted_missing_evidence_rate": null
+        },
+        "avg_retrieved_chunks": 3.0,
+        "avg_unique_docs": 2.0,
+        "latency": {
+          "mean_ms": 26.416,
+          "median_ms": 26.416,
+          "p95_ms": 26.416
+        },
+        "avg_retrieval_ops": 3.0,
+        "escalation_rate": 1.0,
+        "budget_overruns": 0,
+        "initial_routes": {
+          "dense": 1
+        },
+        "stop_reasons": {
+          "max_retrieval_ops": 1
+        }
+      }
+    }
+  }
+}

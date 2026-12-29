@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine — Implementation Plan
 
-Status: M0–M6.5 implemented and verified; M7 pending.
+Status: M0–M7 implemented and verified (M6.5v3 full 30-q re-judging explicitly pending Groq 100 RPD reset).
 Technical reference: Adaptive_Hybrid_GraphRAG_Technical_Reference.docx.
 This plan is also the concise product requirements document (PRD).
 
@@ -32,7 +32,7 @@ Define small typed interfaces for Chunk, Entity, Edge, Candidate, RetrievalTrace
 - [x] M5: create reproducible shared corpus and benchmark splits, run retrieval-only evaluation first; compare BM25, vector, fixed hybrid, graph, always-on all retrievers, adaptive. Same inputs, generator (if applicable), context limits and evaluation protocol. Sample ~500–1,000 questions if feasible; pilot on ~50–100 first.
 - [x] M6: run ablations (router, fallback, graph, BM25, pruning, reranker, context budget); report per-query-type and overall metrics plus failure cases and offline cost. Compare rule/ML router if implemented. Publish actual results only.
 - [x] M6.5: end-to-end RAG evaluation and observability (Gemini `gemini-3.5-flash-lite`, blinded Groq `openai/gpt-oss-20b` v2 judge w/ `max_completion_tokens=1024`, `reasoning_effort="low"`, `reasoning_format="parsed"`, opt-in LangSmith REST spans w/ explicit `timing_mode`, `OnlineEvaluator` in `GraphRAGPipeline`, thread-safe retry-counting `APIBudget`, full judge-config resume fingerprint rejecting legacy manifests, shared M4 post-prune safeguard, balanced common-subset summary, 14-case synthetic calibration + 6-case actual-response review, live simulated demos). Historical 10-q pilot & 107-row M6.5v2 preserved; M6.5v3 stopped cleanly at row 1 on Groq 100 RPD cap (resumable command in README). Zero paid billing; API-free mock default preserved.
-- [ ] M7: document architecture, usage, benchmark commands/results, limitations and reproducibility; optional simple UI for query trace. Verify clean installation and tests from scratch; prepare resume claims from measured results.
+- [x] M7: document architecture ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)), experimental report ([docs/EXPERIMENTAL_REPORT.md](docs/EXPERIMENTAL_REPORT.md)), interview guide & resume bullets ([docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)), sanitized summaries ([docs/results/](docs/results/)), zero-dependency CLI demo (`src/graphrag/cli.py`), README finalization, secret scan, and clean-install verification. Full 30-q M6.5v3 re-judging remains explicitly pending Groq `100 RPD` reset.
 
 ## 5. Evaluation protocol
 Use BEIR, HotpotQA and optionally 2WikiMultiHopQA with distractor passages. Do not ingest gold answer fields or gold reasoning edges when building indexes. Separate train/validation/test; tune thresholds only on validation. For multi-hop evaluate all-evidence recall and supporting-fact F1, plus Recall@K, MRR, EM/token F1, citation faithfulness and abstention. Measure mean/P95 latency, index build time, peak CPU RAM, number of retrieval operations, tokens, actual API cost if used, router accuracy and escalation rates. Compare always-on vs adaptive to isolate routing value. Report gaps, no fabricated targets or measured claims.

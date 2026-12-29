@@ -1,0 +1,93 @@
+{
+  "commit_sha": "c7388bdb017e60f5c8d51b31cd3acc81568ff55d",
+  "dirty_worktree": true,
+  "command": "D:\\projects\\Adaptive-Hybrid-GraphRAG-Engine\\benchmarks\\run_eval.py --dataset tech_supplemental --data-path tests/fixtures/tech_bench_corpus --queries-path tests/fixtures/tech_bench_queries.json --split test --top-k 3 --index-dir artifacts/indexes/tech_supplemental --out-dir artifacts/m5v2_tech_supplemental",
+  "dataset_manifest": {
+    "dataset": "tech_supplemental",
+    "version": "v1",
+    "setting": "synthetic_supplemental",
+    "doc_count": 4,
+    "val_count": 0,
+    "test_count": 6
+  },
+  "dataset_file_hashes": {
+    "hotpotqa_dev_distractor": {
+      "url": "https://huggingface.co/datasets/namlh2004/hotpotqa/resolve/7e54db4656209750ff487f6fdf8e39a66dba136b/hotpot_dev_distractor_v1.json",
+      "file_sha256": "e3da074df24e8369009918aa5cdbdd254dadcde4c63f7569d36afd6f2268caa8",
+      "bytes": 61065698
+    }
+  },
+  "corpus_fingerprint": "cbc7aad1fc334d92f8e959cacf9883f2f014d00c290d71b80c7709824f5add83",
+  "index_config_fingerprint": "4fe9346de284b72e02bdd2cbb2195c94454712823f166a6d35d47433cf8a94a0",
+  "query_ids": [
+    "tech_supplemental:T1",
+    "tech_supplemental:T2",
+    "tech_supplemental:T3",
+    "tech_supplemental:T4",
+    "tech_supplemental:T5",
+    "tech_supplemental:T6"
+  ],
+  "split": "test",
+  "top_k": 3,
+  "chunk_batch_size": 32,
+  "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "dimension": 384,
+  "max_seq_length": 256,
+  "engine_config": {
+    "router": {
+      "prefer_bm25_on_identifiers": true,
+      "prefer_graph_on_multihop_cues": true,
+      "prefer_dense_on_paraphrase": true,
+      "short_keyword_max_tokens": 4
+    },
+    "evidence": {
+      "relevance_weight": 0.4,
+      "coverage_weight": 0.35,
+      "completeness_weight": 0.25,
+      "sufficiency_threshold": 0.62,
+      "min_bm25_relevance": 1.5,
+      "bm25_saturation": 8.0,
+      "min_dense_cosine": 0.35,
+      "min_rrf_score": 0.015,
+      "min_graph_score": 0.4,
+      "require_exact_identifiers": true,
+      "require_all_linked_entities": false,
+      "abstain_on_contradiction": true
+    },
+    "budget": {
+      "max_retrieval_ops": 3,
+      "max_time_ms": 250.0,
+      "top_k": 3,
+      "rrf_k": 60,
+      "preserve_graph_bridges": true,
+      "max_bridge_chunks": 3,
+      "escalation_order": [
+        "bm25",
+        "dense",
+        "graph"
+      ]
+    },
+    "context": {
+      "max_context_tokens": 1536,
+      "prompt_overhead_tokens": 160,
+      "reserved_output_tokens": 256,
+      "require_bridge_chunks": true
+    },
+    "generation": {
+      "provider": "mock",
+      "model": "mock-grounded-v1",
+      "timeout_s": 30.0,
+      "temperature": 0.0,
+      "api_key_env": "GRAPHRAG_LLM_API_KEY",
+      "base_url_env": "GRAPHRAG_LLM_BASE_URL"
+    }
+  },
+  "platform": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "python": "3.12.13",
+    "cpus": 16
+  }
+}

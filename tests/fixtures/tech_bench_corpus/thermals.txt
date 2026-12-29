@@ -1,0 +1,4 @@
+# Thermal Management Guide
+
+When a portable workstation overheats during sustained compilation, inspect the intake fan filters for dust buildup.
+Reduced airflow triggers automatic processor throttling and loud fan noise.

@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine
 
-Status: **M4 complete (provider-agnostic LLM adapter with API-free mock default, token-budgeted context builder with bridge priority, untrusted-data prompt framing, structural citation validation, end-to-end `GraphRAGPipeline`, and index startup reconciliation).** Optional FastAPI endpoint deferred. Formal dataset benchmarks and ablations (M5–M7) are not implemented yet.
+Status: **M5 complete (reproducible BEIR SciFact, HotpotQA distractor, and supplemental technical benchmark suite comparing B1–B6 with strict top-k vs expanded-context metrics, bounded batch indexing, and persisted artifacts).** Ablations (M6) and final docs/UI polish (M7) are not implemented yet.
 
 ## Problem and Goal
 Fixed retrieval strategies miss exact identifiers, paraphrases, or connected multi-hop evidence, or perform unnecessary work on simple queries. This project builds a CPU-first, budget-aware retrieval engine combining SQLite FTS5/BM25, compact dense embeddings, and bounded knowledge-graph traversal with evidence-based escalation and verifiable citations (or abstention).
@@ -62,6 +62,21 @@ uv lock --check
 # Optional real CPU all-MiniLM-L6-v2 integration test (pinned revision, works offline once cached)
 $env:HF_HUB_OFFLINE="1"
 .venv\Scripts\python.exe -m pytest -m integration -v
+
+# M5 Benchmarks: download BEIR SciFact & HotpotQA dev_distractor into ignored data/
+.venv\Scripts\python.exe -m benchmarks.prepare_data --data-dir data
+
+# Supplemental technical corpus (exact IDs, paraphrase, multi-hop, partial, unanswerable)
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.run_eval --dataset tech_supplemental --data-path tests/fixtures/tech_bench_corpus --queries-path tests/fixtures/tech_bench_queries.json --split test --top-k 3 --index-dir artifacts/indexes/tech_supplemental --out-dir artifacts/m5_tech_supplemental
+
+# BEIR SciFact (sampled corpus with distractors, 210 test queries)
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.run_eval --dataset beir_scifact --data-path data/scifact --split test --sample-size 300 --max-corpus-docs 900 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/scifact_stagec_900 --out-dir artifacts/m5_scifact_stagec
+
+# HotpotQA dev_distractor (closed-context distractor setting, 80 sampled -> 56 test queries)
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.run_eval --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m5_hotpot_pilot
 ```
 
 ## Constraints & Integrity

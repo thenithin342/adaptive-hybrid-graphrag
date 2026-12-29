@@ -1,0 +1,50 @@
+[
+  {
+    "query_id": "T1",
+    "query": "What causes error E-4088?",
+    "query_type": "exact_id",
+    "expected_sources": ["diagnostics.md"],
+    "answerable": true,
+    "notes": "Exact hyphenated error code."
+  },
+  {
+    "query_id": "T2",
+    "query": "Which endpoint checks worker queue readiness?",
+    "query_type": "exact_path",
+    "expected_sources": ["diagnostics.md"],
+    "answerable": true,
+    "notes": "Slash-separated endpoint lookup."
+  },
+  {
+    "query_id": "T3",
+    "query": "Why does my laptop get loud and slow down under heavy builds?",
+    "query_type": "semantic_paraphrase",
+    "expected_sources": ["thermals.txt"],
+    "answerable": true,
+    "notes": "Paraphrase avoiding exact terms 'overheats', 'airflow', 'throttling'."
+  },
+  {
+    "query_id": "T4",
+    "query": "Which division owns the engine developed by Kiran's team?",
+    "query_type": "multi_hop",
+    "expected_sources": ["org_chain.md"],
+    "answerable": true,
+    "notes": "3-hop chain Kiran -> Team Vector -> Engine Nimbus -> Platform Division."
+  },
+  {
+    "query_id": "T5",
+    "query": "Which division owns the maintenance window for Scheduler Lite?",
+    "query_type": "partially_answerable",
+    "expected_sources": ["partial_service.md"],
+    "answerable": false,
+    "notes": "Partial mention exists, but owner is explicitly unassigned; should abstain."
+  },
+  {
+    "query_id": "T6",
+    "query": "What is the SLA uptime for Product Hyperion?",
+    "query_type": "unanswerable",
+    "expected_sources": [],
+    "answerable": false,
+    "notes": "Completely absent entity."
+  }
+]

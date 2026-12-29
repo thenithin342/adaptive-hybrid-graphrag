@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine — Implementation Plan
 
-Status: M0–M3 implemented and verified; M4–M7 pending.
+Status: M0–M4 implemented and verified; M5–M7 pending.
 Technical reference: Adaptive_Hybrid_GraphRAG_Technical_Reference.docx.
 This plan is also the concise product requirements document (PRD).
 
@@ -28,7 +28,7 @@ Define small typed interfaces for Chunk, Entity, Edge, Candidate, RetrievalTrace
 - [x] M1: implement parsing, chunking, metadata and BM25; exact-code and paraphrase test cases; dense CPU retrieval; fixed hybrid RRF. Tests confirm ranks, missing candidates, IDs, deterministic behavior and update handling.
 - [x] M2: build extracted entity graph and provenance; implement entity linking and bounded search. Three-hop fixture retrieves all required source chunks; tests cover cycles, no-match, ambiguous aliases, spurious edges and expansion budgets.
 - [x] M3: implement configurable rule router, evidence checker, escalation and abstention. Tests cover exact, paraphrase, complex, wrong initial route, budget exhaustion and missing/contradictory evidence. Add optional trained router only after baseline data exists.
-- [ ] M4: add LLM adapter, citation-grounded answer prompt, mock generation, source/citation validation and optional FastAPI endpoint. No provider-specific lock-in. Ensure failure, timeout and unavailable API behavior is explicit.
+- [x] M4: add LLM adapter, citation-grounded answer prompt, mock generation, source/citation validation and optional FastAPI endpoint. No provider-specific lock-in. Ensure failure, timeout and unavailable API behavior is explicit.
 - [ ] M5: create reproducible shared corpus and benchmark splits, run retrieval-only evaluation first; compare BM25, vector, fixed hybrid, graph, always-on all retrievers, adaptive. Same inputs, generator (if applicable), context limits and evaluation protocol. Sample ~500–1,000 questions if feasible; pilot on ~50–100 first.
 - [ ] M6: run ablations (router, fallback, graph, BM25, pruning, reranker, context budget); report per-query-type and overall metrics plus failure cases and offline cost. Compare rule/ML router if implemented. Publish actual results only.
 - [ ] M7: document architecture, usage, benchmark commands/results, limitations and reproducibility; optional simple UI for query trace. Verify clean installation and tests from scratch; prepare resume claims from measured results.

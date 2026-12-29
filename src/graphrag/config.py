@@ -72,9 +72,51 @@ class EngineBudgetConfig:
 
 
 @dataclass(frozen=True)
+class ContextConfig:
+    """Token budget configuration for grounded prompt context construction."""
+
+    max_context_tokens: int = 1536
+    prompt_overhead_tokens: int = 160
+    reserved_output_tokens: int = 256
+    require_bridge_chunks: bool = True
+
+    def __post_init__(self) -> None:
+        if self.max_context_tokens <= 0:
+            raise ValueError("max_context_tokens must be positive")
+        if self.prompt_overhead_tokens < 0 or self.reserved_output_tokens < 0:
+            raise ValueError("overhead and reserved output tokens must be non-negative")
+        if self.available_evidence_tokens <= 0:
+            raise ValueError(
+                "max_context_tokens must exceed prompt_overhead_tokens + reserved_output_tokens"
+            )
+
+    @property
+    def available_evidence_tokens(self) -> int:
+        return self.max_context_tokens - self.prompt_overhead_tokens - self.reserved_output_tokens
+
+
+@dataclass(frozen=True)
+class GenerationConfig:
+    """Provider-agnostic generation adapter configuration (API-free mock by default)."""
+
+    provider: str = "mock"
+    model: str = "mock-grounded-v1"
+    timeout_s: float = 30.0
+    temperature: float = 0.0
+    api_key_env: str = "GRAPHRAG_LLM_API_KEY"
+    base_url_env: str = "GRAPHRAG_LLM_BASE_URL"
+
+    def __post_init__(self) -> None:
+        if self.timeout_s <= 0:
+            raise ValueError("timeout_s must be positive")
+
+
+@dataclass(frozen=True)
 class EngineConfig:
     """Combined configuration for AdaptiveRetrievalEngine."""
 
     router: RouterConfig = field(default_factory=RouterConfig)
     evidence: EvidenceConfig = field(default_factory=EvidenceConfig)
     budget: EngineBudgetConfig = field(default_factory=EngineBudgetConfig)
+    context: ContextConfig = field(default_factory=ContextConfig)
+    generation: GenerationConfig = field(default_factory=GenerationConfig)

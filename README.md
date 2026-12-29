@@ -1,18 +1,18 @@
 # Adaptive Hybrid GraphRAG Engine
 
-Status: **M3 complete (rule-based query router, explainable heuristic evidence sufficiency & contradiction checking, budget-aware escalation with result reuse, bridge preservation, and explicit abstention).** LLM generation & citation validation (M4) and formal dataset benchmarks (M5–M7) are not implemented yet. No general retrieval superiority claims are made from synthetic fixtures.
+Status: **M4 complete (provider-agnostic LLM adapter with API-free mock default, token-budgeted context builder with bridge priority, untrusted-data prompt framing, structural citation validation, end-to-end `GraphRAGPipeline`, and index startup reconciliation).** Optional FastAPI endpoint deferred. Formal dataset benchmarks and ablations (M5–M7) are not implemented yet.
 
 ## Problem and Goal
 Fixed retrieval strategies miss exact identifiers, paraphrases, or connected multi-hop evidence, or perform unnecessary work on simple queries. This project builds a CPU-first, budget-aware retrieval engine combining SQLite FTS5/BM25, compact dense embeddings, and bounded knowledge-graph traversal with evidence-based escalation and verifiable citations (or abstention).
 
 See [PLAN.md](PLAN.md) for requirements, milestones (M0–M7), and evaluation protocol. See [AGENTS.md](AGENTS.md) for project constraints and current handoff state.
 
-## Repository Structure (M3)
+## Repository Structure (M4)
 ```text
 src/graphrag/
   __init__.py          Package version
   models.py            Shared typed dataclasses and Retriever protocol
-  config.py            Router, evidence heuristic, and engine budget configs
+  config.py            Router, evidence heuristic, budget, context, and generation configs
   ingestion.py         TXT/MD/HTML parsing, normalization, stable IDs, token-aware chunking
   indexes.py           Persistent SQLite FTS5/BM25 store, NumPy vector index, lazy CPU embedder
   retrieval.py         BM25Retriever, DenseRetriever, HybridRRFRetriever, RRF fusion
@@ -20,6 +20,8 @@ src/graphrag/
   routing.py           Configurable deterministic RuleRouter
   evidence.py          Explainable heuristic EvidenceChecker & contradiction detection
   engine.py            AdaptiveRetrievalEngine (reuse, escalation, bridge retention, abstention)
+  generation.py        Context builder, grounded prompt, mock/optional-HTTP generators, citation validator
+  pipeline.py          End-to-end GraphRAGPipeline & index reconciliation helper
 tests/
   fixtures/
     corpus/            Tiny deterministic corpus (TXT, Markdown, HTML)
@@ -31,10 +33,11 @@ tests/
   test_m1_cpu_embedding_integration.py
   test_m2_graph.py
   test_m3_adaptive.py
+  test_m4_generation.py
 pyproject.toml         Python 3.12 packaging, pinned CPU deps, and pytest config
 uv.lock                Locked dependencies
 .python-version        Python 3.12 pin
-.env.example           Optional LLM API config template (unused in M0-M3)
+.env.example           Optional LLM API config template (unused with default mock)
 ```
 
 ## Requirements

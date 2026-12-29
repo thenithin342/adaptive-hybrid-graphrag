@@ -3,7 +3,7 @@
 ## Read first
 - PLAN.md is the source of truth for requirements, milestones and acceptance criteria.
 - Adaptive_Hybrid_GraphRAG_Technical_Reference.docx explains the research motivations, architecture, alternatives, metrics and interview questions.
-- Current status: M0–M3 implemented, hardened, and verified; next milestone is M4 (LLM adapter, citation validation, mock generation, optional FastAPI).
+- Current status: M0–M4 implemented and verified; next milestone is M5 (reproducible benchmark splits and 6-strategy evaluation on BEIR/HotpotQA).
 - Continue one verified milestone at a time starting from the next unchecked milestone in PLAN.md.
 
 ## Constraints
@@ -26,18 +26,20 @@
   - M0 committed and pushed to `origin/main` (`688d368`: `chore: initialize CPU-first GraphRAG project and test infrastructure`).
   - M1 committed and pushed to `origin/main` (`c54f08f`: `feat: implement and harden CPU-first lexical dense and hybrid retrieval`).
   - M2 committed and pushed to `origin/main` (`1f26d0d`: `perf: optimize graph entity linking and restore clean venv setup`, on top of `e956207`).
-  - M3 pre-M4 integrity fixes (ready to commit to `origin/main`, on top of `2c04ee0`):
-    - `src/graphrag/evidence.py`: conservative multi-hop relationship & connectivity completeness check (`_required_relations`, `_check_multihop_completeness` enforcing missing-step rejection over high relevance, disconnected-chain detection, and lexical/dense text support).
-    - `src/graphrag/retrieval.py`: `reciprocal_rank_fusion()` preserves original graph path strings (`->[` / `<-[`) alongside `:raw=<score>` tags without changing RRF math.
-    - `src/graphrag/indexes.py`: bumped `VECTOR_INDEX_SCHEMA_VERSION` to `3` with `manifest_sha256` binding ordered `chunk_ids`, `doc_ids`, metadata, and `embeddings_sha256` (detects accidental corruption/swapped IDs; not cryptographic authentication; explicit rebuild message for `schema_version=2`).
-    - Added regression tests in `tests/test_m1_offline.py` and `tests/test_m3_adaptive.py`.
+  - M3 pre-M4 integrity fixes committed and pushed to `origin/main` (`d0c4b48`: `fix: validate multi-hop evidence completeness and retrieval provenance integrity`).
+  - M4 implemented (ready to commit to `origin/main`): `src/graphrag/config.py` (`ContextConfig`, `GenerationConfig`), `src/graphrag/generation.py` (token-budgeted `build_context_package` prioritizing bridge chunks & tracking exact vs estimated counts, `build_grounded_prompt` delimiting untrusted `<evidence_chunks>`, `LLMGenerator` protocol, `MockGroundedGenerator` clearly flagged testing-only & ignoring instruction-like text, optional stdlib `OpenAICompatibleGenerator` with explicit timeout/unavailable errors, `validate_citations` checking structural provenance validity only), `src/graphrag/pipeline.py` (`GraphRAGPipeline` skipping generator on retrieval/context abstention and preserving full trace + separated `retrieval_ms`/`generation_ms`, plus `initialize_and_sync_indexes` rebuilding legacy `schema_version=2` vectors and reconciling graph provenance), `tests/test_m4_generation.py`. Optional FastAPI deferred; zero new dependencies.
 - Environment: Windows AMD64, 16 logical CPUs, 15.69 GB total RAM (~4.40 GB available at M0 check), `C:` ~244.6 GB free, `D:` ~254.9 GB free, Python 3.12.13 (`.venv`), SQLite 3.50.4 (FTS5), `networkx==3.7`, `numpy==2.5.5`, `beautifulsoup4==4.15.0`, `torch==2.16.0+cpu` (`pytorch-cpu` index in `pyproject.toml`), `transformers==5.27.1`, `pytest==8.4.2`, Git 2.49.0.windows.1, `uv`, `gh` logged in as `thenithin342`.
-- Next: M4 provider-agnostic LLM adapter, citation-grounded answer prompt, mock generation, citation validation, and optional FastAPI endpoint (after M3 review).
-- Decisions locked: Python 3.12 via `uv` (`uv.lock` verified via `uv lock --check`); API-free mock generation until M4; CPU-only (`torch==2.16.0+cpu`); `transformers` mean-pooling embedder pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`; NumPy exact vector search initially (FAISS optional later); `NetworkX MultiDiGraph` with checksummed JSON persistence (no pickle); rule-based router first (no LLM/ML router in M3); BEIR + HotpotQA prioritized (2WikiMultiHopQA optional).
+- Next: M5 reproducible shared corpus and benchmark splits (BEIR + HotpotQA prioritized; pilot ~50–100 then ~500–1,000 questions) comparing B1–B6.
+- Decisions locked: Python 3.12 via `uv` (`uv.lock` verified via `uv lock --check`); API-free `MockGroundedGenerator` default (optional remote adapter requires explicit env config & approval); FastAPI deferred; CPU-only (`torch==2.16.0+cpu`); `transformers` mean-pooling embedder pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`; NumPy exact vector search initially; `NetworkX MultiDiGraph` with checksummed JSON persistence (no pickle); BEIR + HotpotQA prioritized (2WikiMultiHopQA optional).
 - Tests/benchmarks:
-  - Offline suite (`.venv`, no `PYTHONPATH`): `.venv\Scripts\python.exe -m pytest -v` → `37 passed, 1 deselected in 1.50s`.
-  - Real CPU integration test (`HF_HUB_OFFLINE=1`): `1 passed, 37 deselected, 1 warning in 12.90s`.
-  - `uv lock --check` → `Resolved 48 packages in 3ms`.
+  - Offline suite (`.venv`, no `PYTHONPATH`): `.venv\Scripts\python.exe -m pytest -v` → `44 passed, 1 deselected in 3.72s`.
+  - Real CPU integration test (`HF_HUB_OFFLINE=1`): `1 passed, 44 deselected, 1 warning in 47.37s` (concurrent with E2E check).
+  - `uv lock --check` → `Resolved 48 packages in 24ms`.
+  - End-to-end M4 pipeline check (cached MiniLM + mock generator, `HF_HUB_OFFLINE=1`):
+    - `exact` (`bm25`): `ret_ms=2.87`, `gen_ms=0.14`, `cit=3`, `abstained=False`.
+    - `semantic` (`dense`): `ret_ms=18.00`, `gen_ms=0.19`, `cit=5`, `abstained=False`.
+    - `multi_hop` (`graph`): `ret_ms=1.83`, `gen_ms=0.08`, `cit=3`, `abstained=False`.
+    - `unanswerable` (`dense->bm25->graph`): `ret_ms=19.09`, `gen_ms=0.00`, `gen_invoked=False`, `abstained=True`.
   - 6-strategy fixture eval (warm, `HF_HUB_OFFLINE=1`, cold model load `8,664.8 ms` excluded):
     - Base (4 docs, 7 chunks, 4 queries): `adaptive` `1.000` recall (`3/3`), `3/3` initial-route success, `0/3` false abstentions, `1/1` unanswerable abstained (`Q4` escalated `dense->bm25->graph`, score `0.531`), `0` budget overruns, `1.50` avg ops (vs `3.00` always-on), `5.96 ms` median (vs `7.21 ms` always-on, `9.89 ms` dense, `7.42 ms` hybrid_rrf).
     - Multi-hop (5 docs, 5 chunks, 5 queries): `adaptive` `1.000` recall (`4/4`), `4/4` initial-route success, `0/4` false abstentions, `1/1` unanswerable abstained (`MH5` escalated `graph->bm25->dense`, score `0.550`), `0` budget overruns, `1.40` avg ops (vs `3.00` always-on), `1.37 ms` median (vs `12.27 ms` always-on).

@@ -43,6 +43,21 @@ GROUNDED_SYSTEM_INSTRUCTIONS = (
     '{"answer": string|null, "citations": [chunk_id, ...], "insufficient_evidence": bool}.'
 )
 
+SHORT_SPAN_SYSTEM_INSTRUCTIONS = (
+    GROUNDED_SYSTEM_INSTRUCTIONS
+    + "\n7. EVALUATION FORMAT (short_span): Return the shortest exact answer span "
+    "(e.g., an entity name, date, 'yes', 'no', or brief noun phrase) supported by the evidence, "
+    "with no filler sentence or explanation."
+)
+
+
+def system_instructions_for_style(answer_style: str = "grounded") -> str:
+    if answer_style == "short_span":
+        return SHORT_SPAN_SYSTEM_INSTRUCTIONS
+    if answer_style == "grounded":
+        return GROUNDED_SYSTEM_INSTRUCTIONS
+    raise ValueError(f"Unsupported answer_style: {answer_style!r}")
+
 
 class GenerationError(RuntimeError):
     """Base error raised when answer generation fails explicitly."""
@@ -338,7 +353,7 @@ def build_grounded_prompt(
     evidence_block = "\n\n".join(_format_context_chunk(c) for c in context.chunks)
     return GenerationRequest(
         query=query,
-        system_instructions=GROUNDED_SYSTEM_INSTRUCTIONS,
+        system_instructions=system_instructions_for_style(cfg.answer_style),
         user_prompt=_build_user_prompt(query, evidence_block),
         context=context,
         max_output_tokens=context.reserved_output_tokens,

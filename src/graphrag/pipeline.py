@@ -123,6 +123,12 @@ def initialize_and_sync_indexes(
     }
 
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from graphrag.observability import LangSmithTracer, OnlineEvaluator
+
+
 class GraphRAGPipeline:
     """Connects adaptive retrieval to context building, generation, and citation validation."""
 
@@ -135,6 +141,8 @@ class GraphRAGPipeline:
         generation_config: GenerationConfig | None = None,
         token_counter: Callable[[str], int] | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        tracer: LangSmithTracer | None = None,
+        online_evaluator: OnlineEvaluator | None = None,
     ) -> None:
         self.engine = engine
         self.context_config = context_config or engine.config.context
@@ -142,8 +150,62 @@ class GraphRAGPipeline:
         self.generator = generator or create_generator(self.generation_config)
         self.token_counter = token_counter
         self.clock = clock
+        self.tracer = tracer
+        self.online_evaluator = online_evaluator
+
+    def _finalize_observability(self, record: PipelineRunRecord, *, post_prune_ok: bool) -> None:
+        if self.tracer is None and self.online_evaluator is None:
+            return
+        res = record.result
+        cv = record.citation_validation
+        ctx = record.context
+        gr = record.generation_response
+        run_id: str | None = None
+        if self.tracer is not None and self.tracer.enabled:
+            run_id = self.tracer.trace_pipeline_run(
+                query=res.query,
+                strategy="adaptive_pipeline",
+                initial_route=res.trace.initial_route,
+                strategies_used=res.trace.strategies_used,
+                escalated=res.trace.escalated,
+                sufficiency_score=res.trace.sufficiency_score,
+                abstained=res.abstained,
+                stop_reason=res.trace.stop_reason,
+                retrieval_ms=record.retrieval_ms,
+                generation_ms=record.generation_ms,
+                citations=res.citations,
+                generator_model=getattr(self.generator, "model", ""),
+                prompt_tokens=res.prompt_tokens,
+                completion_tokens=res.completion_tokens,
+                context_chunk_count=len(ctx.chunks) if ctx else 0,
+                context_dropped_count=len(ctx.dropped_chunk_ids) if ctx else 0,
+                context_tokens=(ctx.evidence_tokens + ctx.overhead_tokens) if ctx else 0,
+                context_sufficient=ctx.sufficient if ctx else False,
+                structural_citations_valid=cv.valid if cv is not None else None,
+                invalid_citation_ids=cv.invalid_ids if cv is not None else (),
+                retrieval_ops=record.retrieval_record.retrieval_ops,
+                cache_hit=bool((gr.metadata or {}).get("cache_hit", False)) if gr else False,
+                traffic_type=self.online_evaluator.traffic_type if self.online_evaluator else "pipeline",
+            )
+        if self.online_evaluator is not None:
+            ev_text = "\n\n".join(f"[{c.chunk_id}] {c.text}" for c in ctx.chunks) if ctx else ""
+            self.online_evaluator.observe(
+                question=res.query,
+                evidence_text=ev_text,
+                answer=res.answer,
+                citations=res.citations,
+                abstained=res.abstained,
+                structural_citations_valid=cv.valid if cv is not None else None,
+                post_prune_sufficient=post_prune_ok,
+                run_id=run_id,
+            )
 
     def answer(self, query: str, *, top_k: int | None = None) -> PipelineRunRecord:
+        record, post_prune_ok = self._answer_impl(query, top_k=top_k)
+        self._finalize_observability(record, post_prune_ok=post_prune_ok)
+        return record
+
+    def _answer_impl(self, query: str, *, top_k: int | None = None) -> tuple[PipelineRunRecord, bool]:
         t_start = self.clock()
         rec = self.engine.run(query, top_k=top_k)
         base_trace = rec.result.trace
@@ -154,28 +216,31 @@ class GraphRAGPipeline:
         if rec.result.abstained:
             notes.append("generator:skipped_retrieval_abstained")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason=base_trace.stop_reason,
-                        sufficiency_score=base_trace.sufficiency_score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason=base_trace.stop_reason,
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
                     ),
-                    abstained=True,
+                    retrieval_record=rec,
+                    generator_invoked=False,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=0.0,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                generator_invoked=False,
-                retrieval_ms=retrieval_ms,
-                generation_ms=0.0,
-                total_ms=total_ms,
+                False,
             )
 
         # Recover bridge chunk IDs recorded by AdaptiveRetrievalEngine.
@@ -201,29 +266,32 @@ class GraphRAGPipeline:
         if not context.sufficient:
             notes.append(f"generator:skipped_{context.insufficient_reason}")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason=context.insufficient_reason,
-                        sufficiency_score=base_trace.sufficiency_score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason=context.insufficient_reason,
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
                     ),
-                    abstained=True,
+                    retrieval_record=rec,
+                    context=context,
+                    generator_invoked=False,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=0.0,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                context=context,
-                generator_invoked=False,
-                retrieval_ms=retrieval_ms,
-                generation_ms=0.0,
-                total_ms=total_ms,
+                False,
             )
 
         # Revalidate evidence sufficiency against ONLY the surviving context chunks.
@@ -241,29 +309,32 @@ class GraphRAGPipeline:
             notes.append(f"context_evidence_insufficient:{prune_reason}")
             notes.append("generator:skipped_context_evidence_insufficient")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason="context_evidence_insufficient",
-                        sufficiency_score=post_prune.score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason="context_evidence_insufficient",
+                            sufficiency_score=post_prune.score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
                     ),
-                    abstained=True,
+                    retrieval_record=rec,
+                    context=context,
+                    generator_invoked=False,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=0.0,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                context=context,
-                generator_invoked=False,
-                retrieval_ms=retrieval_ms,
-                generation_ms=0.0,
-                total_ms=total_ms,
+                False,
             )
 
         request = build_grounded_prompt(query, context, config=self.generation_config)
@@ -275,59 +346,65 @@ class GraphRAGPipeline:
             err_kind = type(exc).__name__
             notes.append(f"generator_error:{err_kind}:{exc}")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason=f"generation_failed:{err_kind}",
-                        sufficiency_score=base_trace.sufficiency_score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason=f"generation_failed:{err_kind}",
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
                     ),
-                    abstained=True,
+                    retrieval_record=rec,
+                    context=context,
+                    generator_invoked=True,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=gen_ms,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                context=context,
-                generator_invoked=True,
-                retrieval_ms=retrieval_ms,
-                generation_ms=gen_ms,
-                total_ms=total_ms,
+                True,
             )
         gen_ms = (self.clock() - gen_t0) * 1000
         resp_ok, resp_errors = validate_generation_response(gen_resp)
         if not resp_ok:
             notes.append(f"generator_invalid_response:{','.join(resp_errors)}")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason="generation_failed:InvalidResponse",
-                        sufficiency_score=base_trace.sufficiency_score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason="generation_failed:InvalidResponse",
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
                     ),
-                    abstained=True,
+                    retrieval_record=rec,
+                    context=context,
+                    generation_response=None,
+                    generator_invoked=True,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=gen_ms,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                context=context,
-                generation_response=None,
-                generator_invoked=True,
-                retrieval_ms=retrieval_ms,
-                generation_ms=gen_ms,
-                total_ms=total_ms,
+                True,
             )
         notes.append(
             f"generator:provider={gen_resp.provider}:model={gen_resp.model}:ms={gen_ms:.2f}"
@@ -337,54 +414,92 @@ class GraphRAGPipeline:
         if gen_resp.insufficient_evidence:
             notes.append("generator:declared_insufficient_evidence")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
-                result=QueryResult(
-                    query=query,
-                    answer=None,
-                    citations=(),
-                    candidates=rec.result.candidates,
-                    trace=RetrievalTrace(
-                        initial_route=base_trace.initial_route,
-                        strategies_used=base_trace.strategies_used,
-                        escalated=base_trace.escalated,
-                        stop_reason="generator_insufficient_evidence",
-                        sufficiency_score=base_trace.sufficiency_score,
-                        elapsed_ms=total_ms,
-                        notes=tuple(notes),
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason="generator_insufficient_evidence",
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
+                        prompt_tokens=gen_resp.prompt_tokens,
+                        completion_tokens=gen_resp.completion_tokens,
                     ),
-                    abstained=True,
-                    prompt_tokens=gen_resp.prompt_tokens,
-                    completion_tokens=gen_resp.completion_tokens,
+                    retrieval_record=rec,
+                    context=context,
+                    generation_response=gen_resp,
+                    citation_validation=validation,
+                    generator_invoked=True,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=gen_ms,
+                    total_ms=total_ms,
                 ),
-                retrieval_record=rec,
-                context=context,
-                generation_response=gen_resp,
-                citation_validation=validation,
-                generator_invoked=True,
-                retrieval_ms=retrieval_ms,
-                generation_ms=gen_ms,
-                total_ms=total_ms,
+                True,
             )
 
         if not validation.valid:
             notes.append(f"citation_validation_failed:{','.join(validation.errors)}")
             total_ms = (self.clock() - t_start) * 1000
-            return PipelineRunRecord(
+            return (
+                PipelineRunRecord(
+                    result=QueryResult(
+                        query=query,
+                        answer=None,
+                        citations=(),
+                        candidates=rec.result.candidates,
+                        trace=RetrievalTrace(
+                            initial_route=base_trace.initial_route,
+                            strategies_used=base_trace.strategies_used,
+                            escalated=base_trace.escalated,
+                            stop_reason="citation_validation_failed",
+                            sufficiency_score=base_trace.sufficiency_score,
+                            elapsed_ms=total_ms,
+                            notes=tuple(notes),
+                        ),
+                        abstained=True,
+                        prompt_tokens=gen_resp.prompt_tokens,
+                        completion_tokens=gen_resp.completion_tokens,
+                    ),
+                    retrieval_record=rec,
+                    context=context,
+                    generation_response=gen_resp,
+                    citation_validation=validation,
+                    generator_invoked=True,
+                    retrieval_ms=retrieval_ms,
+                    generation_ms=gen_ms,
+                    total_ms=total_ms,
+                ),
+                True,
+            )
+
+        notes.append(f"citations_validated:{len(validation.citations)}")
+        total_ms = (self.clock() - t_start) * 1000
+        return (
+            PipelineRunRecord(
                 result=QueryResult(
                     query=query,
-                    answer=None,
-                    citations=(),
+                    answer=gen_resp.answer,
+                    citations=tuple(v.chunk_id for v in validation.citations),
                     candidates=rec.result.candidates,
                     trace=RetrievalTrace(
                         initial_route=base_trace.initial_route,
                         strategies_used=base_trace.strategies_used,
                         escalated=base_trace.escalated,
-                        stop_reason="citation_validation_failed",
+                        stop_reason=base_trace.stop_reason,
                         sufficiency_score=base_trace.sufficiency_score,
                         elapsed_ms=total_ms,
                         notes=tuple(notes),
                     ),
-                    abstained=True,
+                    abstained=False,
                     prompt_tokens=gen_resp.prompt_tokens,
                     completion_tokens=gen_resp.completion_tokens,
                 ),
@@ -396,35 +511,117 @@ class GraphRAGPipeline:
                 retrieval_ms=retrieval_ms,
                 generation_ms=gen_ms,
                 total_ms=total_ms,
-            )
-
-        notes.append(f"citations_validated:{len(validation.citations)}")
-        total_ms = (self.clock() - t_start) * 1000
-        return PipelineRunRecord(
-            result=QueryResult(
-                query=query,
-                answer=gen_resp.answer,
-                citations=tuple(v.chunk_id for v in validation.citations),
-                candidates=rec.result.candidates,
-                trace=RetrievalTrace(
-                    initial_route=base_trace.initial_route,
-                    strategies_used=base_trace.strategies_used,
-                    escalated=base_trace.escalated,
-                    stop_reason=base_trace.stop_reason,
-                    sufficiency_score=base_trace.sufficiency_score,
-                    elapsed_ms=total_ms,
-                    notes=tuple(notes),
-                ),
-                abstained=False,
-                prompt_tokens=gen_resp.prompt_tokens,
-                completion_tokens=gen_resp.completion_tokens,
             ),
-            retrieval_record=rec,
-            context=context,
-            generation_response=gen_resp,
-            citation_validation=validation,
-            generator_invoked=True,
-            retrieval_ms=retrieval_ms,
-            generation_ms=gen_ms,
-            total_ms=total_ms,
+            True,
         )
+
+
+def execute_grounded_stage(
+    query: str,
+    candidates: list,
+    *,
+    evidence_checker,
+    generator: LLMGenerator,
+    context_config: ContextConfig,
+    generation_config: GenerationConfig,
+    bridge_chunk_ids: list[str] | tuple[str, ...] = (),
+    token_counter: Callable[[str], int] | None = None,
+    clock: Callable[[], float] = time.perf_counter,
+) -> dict[str, object]:
+    """Shared M4 context-budget + post-prune revalidation + generation + citation stage.
+
+    Reused across all benchmark strategies so every baseline receives identical
+    post-prune evidence safeguards and structural citation checks.
+    """
+    context = build_context_package(
+        query,
+        candidates,
+        config=context_config,
+        bridge_chunk_ids=bridge_chunk_ids,
+        token_counter=token_counter,
+    )
+    evidence_text = "\n\n".join(f"[{ch.chunk_id}] {ch.text}" for ch in context.chunks)
+    out: dict[str, object] = {
+        "context": context,
+        "evidence_text": evidence_text,
+        "post_prune_sufficient": False,
+        "post_prune_abstained": False,
+        "answer": None,
+        "citations": (),
+        "structural_citations_valid": False,
+        "invalid_citation_ids": (),
+        "abstained": True,
+        "stop_reason": "",
+        "generation_failed": False,
+        "generation_error": "",
+        "generation_error_type": "",
+        "generator_invoked": False,
+        "generation_ms": 0.0,
+        "prompt_tokens": None,
+        "completion_tokens": None,
+        "cache_hit": False,
+        "attempts": 0,
+        "estimated_cost_usd": 0.0,
+        "billing_status": "unverified_check_provider_dashboard",
+    }
+    if not context.sufficient:
+        out["stop_reason"] = context.insufficient_reason
+        return out
+
+    selected_ids = context.chunk_map
+    surviving = [c for c in candidates if c.chunk.chunk_id in selected_ids]
+    post_prune = evidence_checker.assess(
+        query, surviving, expected_bridge_chunk_ids=bridge_chunk_ids
+    )
+    if not post_prune.sufficient:
+        out["post_prune_abstained"] = True
+        out["stop_reason"] = "context_evidence_insufficient"
+        return out
+
+    out["post_prune_sufficient"] = True
+    request = build_grounded_prompt(query, context, config=generation_config)
+    out["generator_invoked"] = True
+    t0 = clock()
+    try:
+        gen_resp = generator.generate(request)
+    except (GenerationTimeoutError, ProviderUnavailableError, GenerationError) as exc:
+        out["generation_ms"] = (clock() - t0) * 1000
+        out["generation_failed"] = True
+        out["generation_error"] = str(exc)
+        out["generation_error_type"] = type(exc).__name__
+        out["stop_reason"] = f"generation_failed:{type(exc).__name__}"
+        return out
+
+    out["generation_ms"] = (clock() - t0) * 1000
+    resp_ok, resp_errs = validate_generation_response(gen_resp)
+    if not resp_ok:
+        out["generation_failed"] = True
+        out["generation_error"] = ",".join(resp_errs)
+        out["generation_error_type"] = "InvalidResponse"
+        out["stop_reason"] = "generation_failed:InvalidResponse"
+        return out
+
+    meta = gen_resp.metadata or {}
+    out["prompt_tokens"] = gen_resp.prompt_tokens
+    out["completion_tokens"] = gen_resp.completion_tokens
+    out["cache_hit"] = bool(meta.get("cache_hit", False))
+    out["attempts"] = int(meta.get("attempts", 0 if out["cache_hit"] else 1))
+    out["estimated_cost_usd"] = float(meta.get("estimated_cost_usd", meta.get("cost_usd", 0.0)) or 0.0)
+    out["billing_status"] = str(meta.get("billing_status", "unverified_check_provider_dashboard"))
+
+    if gen_resp.insufficient_evidence:
+        out["stop_reason"] = "generator_insufficient_evidence"
+        return out
+
+    cv = validate_citations(gen_resp, context)
+    out["structural_citations_valid"] = cv.valid
+    out["invalid_citation_ids"] = cv.invalid_ids
+    if not cv.valid:
+        out["stop_reason"] = "citation_validation_failed"
+        return out
+
+    out["answer"] = gen_resp.answer
+    out["citations"] = tuple(v.chunk_id for v in cv.citations)
+    out["abstained"] = False
+    out["stop_reason"] = "completed"
+    return out

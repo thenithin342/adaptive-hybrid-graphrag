@@ -104,12 +104,15 @@ class GenerationConfig:
     model: str = "mock-grounded-v1"
     timeout_s: float = 30.0
     temperature: float = 0.0
+    answer_style: str = "grounded"  # "grounded" (default) or "short_span" (QA eval only)
     api_key_env: str = "GRAPHRAG_LLM_API_KEY"
     base_url_env: str = "GRAPHRAG_LLM_BASE_URL"
 
     def __post_init__(self) -> None:
         if self.timeout_s <= 0:
             raise ValueError("timeout_s must be positive")
+        if self.answer_style not in {"grounded", "short_span"}:
+            raise ValueError(f"Unsupported answer_style: {self.answer_style!r}")
 
 
 @dataclass(frozen=True)

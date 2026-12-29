@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,9 @@ def run_calibration(
             answer=c["answer"],
             citations=tuple(c.get("citations", [])),
         )
+        if not ev.cache_hit and ev.status == "ok":
+            # Respect Groq free-tier 10 RPM cap cleanly.
+            time.sleep(6.5)
         row: dict[str, Any] = {
             "case_id": c["case_id"],
             "category": c["category"],

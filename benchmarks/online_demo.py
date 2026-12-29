@@ -29,7 +29,7 @@ from tests.test_m1_offline import DeterministicMockEmbedder
 def run_demo(*, live: bool = False, sample_rate: float = 1.0) -> dict[str, object]:
     load_dotenv(".env")
     docs = load_corpus_documents(Path("tests/fixtures/multihop_corpus"))
-    emb = DeterministicMockEmbedder(dim=32)
+    emb = DeterministicMockEmbedder()
 
     with tempfile.TemporaryDirectory() as td:
         store = SQLiteChunkStore(Path(td) / "store.sqlite")

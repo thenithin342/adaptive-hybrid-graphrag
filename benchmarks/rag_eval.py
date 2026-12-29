@@ -312,6 +312,7 @@ def run_e2e_eval(
     engine_config: EngineConfig | None = None,
     dataset_sha256: str = "",
     eval_context_relevance: bool = False,
+    judge_pace_s: float = 0.0,
     resume: bool = True,
     stop_on_quota: bool = True,
     experiment_id: str | None = None,
@@ -547,6 +548,8 @@ def run_e2e_eval(
                             answer=answer,
                             citations=citations,
                         )
+                        if judge_pace_s > 0.0 and not judge_ev.cache_hit and judge_ev.status == "ok":
+                            time.sleep(judge_pace_s)
                     except (QuotaExhaustedError, BudgetExhaustedError) as exc:
                         judge_ev = JudgeEvaluation(
                             judge_provider=judge.provider,
@@ -771,6 +774,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--answer-style", choices=("grounded", "short_span"), default="grounded")
     parser.add_argument("--eval-context-relevance", action="store_true")
+    parser.add_argument("--judge-pace-s", type=float, default=0.0, help="Sleep seconds after uncached judge call (e.g. 6.5 for Groq 10 RPM).")
     parser.add_argument("--generator", choices=("mock", "gemini"), default="mock")
     parser.add_argument("--gemini-model", default=os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))
     parser.add_argument("--judge", choices=("none", "groq"), default="none")
@@ -843,6 +847,7 @@ def main() -> None:
         engine_config=cfg,
         dataset_sha256=dataset_sha,
         eval_context_relevance=args.eval_context_relevance,
+        judge_pace_s=args.judge_pace_s,
         resume=not args.no_resume,
     )
     print(json.dumps(summary, indent=2))

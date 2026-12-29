@@ -70,14 +70,19 @@ $env:HF_HUB_OFFLINE="1"
 $env:HF_HUB_OFFLINE="1"
 .venv\Scripts\python.exe -m benchmarks.run_eval --dataset tech_supplemental --data-path tests/fixtures/tech_bench_corpus --queries-path tests/fixtures/tech_bench_queries.json --split test --top-k 3 --index-dir artifacts/indexes/tech_supplemental --out-dir artifacts/m5_tech_supplemental
 
-# BEIR SciFact (sampled corpus with distractors, 210 test queries)
+# BEIR SciFact (gold-conditioned sampled corpus, 210 test queries; pilot/stagec overlap by 43 queries)
 $env:HF_HUB_OFFLINE="1"
-.venv\Scripts\python.exe -m benchmarks.run_eval --dataset beir_scifact --data-path data/scifact --split test --sample-size 300 --max-corpus-docs 900 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/scifact_stagec_900 --out-dir artifacts/m5_scifact_stagec
+.venv\Scripts\python.exe -m benchmarks.run_eval --dataset beir_scifact --data-path data/scifact --split test --sample-size 300 --max-corpus-docs 900 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/scifact_stagec_900 --out-dir artifacts/m5v2_scifact_stagec
 
-# HotpotQA dev_distractor (closed-context distractor setting, 80 sampled -> 56 test queries)
+# HotpotQA dev_distractor (pooled sampled distractor corpus, 80 sampled -> 56 test queries)
 $env:HF_HUB_OFFLINE="1"
-.venv\Scripts\python.exe -m benchmarks.run_eval --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m5_hotpot_pilot
+.venv\Scripts\python.exe -m benchmarks.run_eval --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m5v2_hotpot_pilot
 ```
+
+**Important M5 Benchmark Limitations:**
+- **Zero graph recall on sampled public datasets:** Rule-based extraction produced only `12 nodes / 6 edges` on SciFact (900 abstracts) and `6 nodes / 3 edges` on HotpotQA (~800 Wikipedia paragraphs), yielding **`0.000` recall** for standalone `graph` retrieval on both public datasets. No GraphRAG improvement on public benchmarks is claimed.
+- **Dataset settings:** SciFact 600/900-doc runs are `gold_conditioned_sampled_corpus` (not full 5,183-doc SciFact); HotpotQA is `pooled_sampled_distractor_corpus` (not question-specific distractor evaluation). The historical `m5_scifact_pilot` (50 q) and `m5_scifact_stagec` (210 q) runs **overlap by 43 queries** and must not be aggregated as independent evaluations.
+- **Metrics:** `supporting_document_f1` is document-level (not sentence-level supporting-fact F1). `accepted_missing_evidence` is a diagnostic count of accepted queries with `Recall@K < 1.0`, not definitive answer error. All 6 strategies share the same `EvidenceChecker` policy for abstention comparisons.
 
 ## Constraints & Integrity
 - Embedding model pinned to `sentence-transformers/all-MiniLM-L6-v2` revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` (`dim=384`, `max_seq_length=256`).

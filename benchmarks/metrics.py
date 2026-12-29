@@ -79,10 +79,13 @@ def all_evidence_recall(
     return 1.0 if gold <= top else 0.0
 
 
-def supporting_fact_f1(
+def supporting_document_f1(
     retrieved_ids: Sequence[str], gold_ids: Sequence[str], k: int
 ) -> tuple[float, float, float] | None:
-    """Return (precision, recall, f1) over unique top-k supporting doc IDs."""
+    """Return (precision, recall, f1) over unique top-k supporting document IDs.
+
+    Document-level proxy only (not sentence-level supporting-fact provenance).
+    """
     gold = set(gold_ids)
     if not gold or k <= 0:
         return None
@@ -129,15 +132,15 @@ def compute_query_metrics(
     *,
     k: int,
 ) -> dict[str, float | None]:
-    sf = supporting_fact_f1(retrieved_doc_ids, gold_doc_ids, k)
+    sd = supporting_document_f1(retrieved_doc_ids, gold_doc_ids, k)
     return {
         "recall_at_k": recall_at_k(retrieved_doc_ids, gold_doc_ids, k),
         "mrr_at_k": mrr_at_k(retrieved_doc_ids, gold_doc_ids, k),
         "ndcg_at_k": ndcg_at_k(retrieved_doc_ids, qrels, k),
         "all_evidence_recall": all_evidence_recall(retrieved_doc_ids, gold_doc_ids, k),
-        "supporting_precision": sf[0] if sf is not None else None,
-        "supporting_recall": sf[1] if sf is not None else None,
-        "supporting_f1": sf[2] if sf is not None else None,
+        "supporting_precision": sd[0] if sd is not None else None,
+        "supporting_recall": sd[1] if sd is not None else None,
+        "supporting_document_f1": sd[2] if sd is not None else None,
     }
 
 
@@ -154,8 +157,15 @@ def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
     answerable = [r for r in rows if r.get("answerable", False)]
     unanswerable = [r for r in rows if not r.get("answerable", False)]
-    false_abstentions = sum(1 for r in answerable if r.get("abstained", False))
-    false_acceptances = sum(1 for r in unanswerable if not r.get("abstained", False))
+    false_abstentions = sum(1 for r in answerable if r.get("policy_abstained", r.get("abstained", False)))
+    false_acceptances = sum(1 for r in unanswerable if not r.get("policy_abstained", r.get("abstained", False)))
+    accepted_missing_ev = sum(
+        1
+        for r in answerable
+        if not r.get("policy_abstained", r.get("abstained", False))
+        and r.get("recall_at_k") is not None
+        and float(r["recall_at_k"]) < 1.0
+    )
     overruns = sum(1 for r in rows if r.get("budget_exceeded", False))
     escalated = sum(1 for r in rows if r.get("escalated", False))
     expanded_cases = sum(1 for r in rows if r.get("expanded_context_used", False))
@@ -171,13 +181,13 @@ def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "mrr_at_k": _mean_non_null(answerable, "mrr_at_k"),
             "ndcg_at_k": _mean_non_null(answerable, "ndcg_at_k"),
             "all_evidence_recall": _mean_non_null(answerable, "all_evidence_recall"),
-            "supporting_f1": _mean_non_null(answerable, "supporting_f1"),
+            "supporting_document_f1": _mean_non_null(answerable, "supporting_document_f1"),
         },
         "expanded_context": {
             "expanded_cases": expanded_cases,
             "recall_at_k": _mean_non_null(answerable, "expanded_recall_at_k"),
             "all_evidence_recall": _mean_non_null(answerable, "expanded_all_evidence_recall"),
-            "supporting_f1": _mean_non_null(answerable, "expanded_supporting_f1"),
+            "supporting_document_f1": _mean_non_null(answerable, "expanded_supporting_document_f1"),
         },
         "abstention_policy": {
             "false_abstentions": false_abstentions,
@@ -188,7 +198,17 @@ def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "false_acceptance_rate": round(false_acceptances / len(unanswerable), 4)
             if unanswerable
             else None,
+            "accepted_missing_evidence": accepted_missing_ev,
+            "accepted_missing_evidence_rate": round(accepted_missing_ev / len(answerable), 4)
+            if answerable
+            else None,
         },
+        "avg_retrieved_chunks": round(
+            statistics.mean(float(r.get("retrieved_chunk_count", 0)) for r in rows), 3
+        ),
+        "avg_unique_docs": round(
+            statistics.mean(float(r.get("unique_doc_count", 0)) for r in rows), 3
+        ),
         "latency": latency_summary([float(r["latency_ms"]) for r in rows]),
         "avg_retrieval_ops": round(
             statistics.mean(float(r.get("retrieval_ops", 0)) for r in rows), 3

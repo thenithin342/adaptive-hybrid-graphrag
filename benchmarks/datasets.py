@@ -154,7 +154,7 @@ def load_beir_collection(
         if remaining > 0:
             chosen_dist = sorted(rng.sample(distractor_docs, min(remaining, len(distractor_docs))), key=lambda d: d.doc_id)
             docs.extend(chosen_dist)
-        setting = "sampled_corpus_with_distractors"
+        setting = "gold_conditioned_sampled_corpus"
     else:
         docs.extend(distractor_docs)
 
@@ -290,7 +290,7 @@ def load_hotpotqa_distractor(
                 gold_doc_ids=tuple(gold_ids),
                 qrels=qrels,
                 answerable=bool(gold_ids),
-                setting="closed_context_distractor",
+                setting="pooled_sampled_distractor_corpus",
             )
         )
 
@@ -299,7 +299,7 @@ def load_hotpotqa_distractor(
     manifest = {
         "dataset": dataset_name,
         "version": version,
-        "setting": "closed_context_distractor",
+        "setting": "pooled_sampled_distractor_corpus",
         "seed": seed,
         "sample_size_requested": sample_size,
         "val_fraction": val_fraction,
@@ -309,7 +309,7 @@ def load_hotpotqa_distractor(
     }
     return DatasetBundle(
         name=dataset_name,
-        setting="closed_context_distractor",
+        setting="pooled_sampled_distractor_corpus",
         version=version,
         docs=docs,
         val_queries=val_q,

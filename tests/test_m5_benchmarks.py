@@ -21,7 +21,7 @@ from benchmarks.metrics import (
     ndcg_at_k,
     percentile,
     recall_at_k,
-    supporting_fact_f1,
+    supporting_document_f1,
 )
 from benchmarks.run_eval import STRATEGIES, build_or_load_shared_indexes, run_benchmark
 from graphrag.indexes import l2_normalize
@@ -69,7 +69,7 @@ def test_metrics_exact_values() -> None:
     assert all_evidence_recall(["d1", "d2"], ["d1", "d2"], k=2) == 1.0
     assert all_evidence_recall(["d1", "d3"], ["d1", "d2"], k=2) == 0.0
 
-    p, r, f1 = supporting_fact_f1(["d1", "d2", "d3"], ["d1", "d4"], k=3)
+    p, r, f1 = supporting_document_f1(["d1", "d2", "d3"], ["d1", "d4"], k=3)
     assert math.isclose(p, 1 / 3, rel_tol=1e-9)
     assert math.isclose(r, 0.5, rel_tol=1e-9)
     assert math.isclose(f1, 2 * p * r / (p + r), rel_tol=1e-9)
@@ -148,7 +148,7 @@ def test_hotpotqa_adapter_strips_gold_answers_and_marks_closed_context(tmp_path:
         encoding="utf-8",
     )
     bundle = load_hotpotqa_distractor(hp_path, seed=11, val_fraction=0.5)
-    assert bundle.setting == "closed_context_distractor"
+    assert bundle.setting == "pooled_sampled_distractor_corpus"
     for doc in bundle.docs:
         assert "SECRET_GOLD_ANSWER" not in doc.text
         assert "supporting_facts" not in doc.metadata
@@ -193,3 +193,93 @@ def test_smoke_b1_to_b6_runner_and_index_resume(tmp_path: Path) -> None:
         assert kg.edge_count > 0
     finally:
         store.close()
+
+    manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    for key in (
+        "commit_sha",
+        "dirty_worktree",
+        "command",
+        "corpus_fingerprint",
+        "index_config_fingerprint",
+        "query_ids",
+        "engine_config",
+    ):
+        assert key in manifest
+
+
+def test_shared_index_prunes_smaller_corpus_rebuilds_on_config_and_batches_chunks(tmp_path: Path) -> None:
+    from graphrag.ingestion import ParsedDocument, compute_doc_id, compute_text_hash
+
+    class BatchSpyEmbedder(BenchmarkMockEmbedder):
+        def __init__(self) -> None:
+            super().__init__()
+            self.batch_sizes: list[int] = []
+
+        def embed(self, texts: Sequence[str]) -> np.ndarray:
+            self.batch_sizes.append(len(texts))
+            return super().embed(texts)
+
+    def _doc(name: str, text: str) -> ParsedDocument:
+        return ParsedDocument(
+            doc_id=compute_doc_id(name),
+            source=name,
+            title=name,
+            text=text,
+            content_hash=compute_text_hash(text),
+            sections=(("", text),),
+        )
+
+    doc_a = _doc("a.txt", "Kiran leads Team Vector. " * 25)
+    doc_b = _doc("b.txt", "Elena leads Team Alpha.")
+    idx_dir = tmp_path / "cache_idx"
+    embedder = BatchSpyEmbedder()
+
+    # Build with [A, B] using chunk batch_size=2; verify embed() never exceeds 2 chunks.
+    store1, vec1, kg1, stats1 = build_or_load_shared_indexes(
+        [doc_a, doc_b], idx_dir, embedder, batch_size=2, max_tokens=40, overlap_tokens=8
+    )
+    try:
+        assert stats1["max_embed_batch_seen"] <= 2
+        assert all(sz <= 2 for sz in embedder.batch_sizes)
+        assert store1.document_count() == 2
+        assert len(vec1) == store1.chunk_count()
+        assert kg1.edge_count >= 2
+    finally:
+        store1.close()
+
+    # Reuse same index_dir requesting ONLY [A] -> B must be pruned everywhere.
+    store2, vec2, kg2, stats2 = build_or_load_shared_indexes(
+        [doc_a], idx_dir, embedder, batch_size=2, max_tokens=40, overlap_tokens=8
+    )
+    try:
+        assert stats2["pruned_docs"] == 1
+        assert store2.document_count() == 1
+        assert doc_b.doc_id not in store2.all_doc_ids()
+        assert vec2.has_chunks(store2.get_doc_chunk_ids(doc_a.doc_id))
+        assert len(vec2) == store2.chunk_count()
+        assert all("Elena" not in kg2.get_entity(e.source_entity_id).name for e in kg2.all_edges())
+    finally:
+        store2.close()
+
+    # Changed chunking config (max_tokens=180) must trigger clean rebuild.
+    store3, vec3, _, stats3 = build_or_load_shared_indexes(
+        [doc_a], idx_dir, embedder, batch_size=2, max_tokens=180, overlap_tokens=16
+    )
+    try:
+        assert stats3["config_rebuilt"] is True
+        assert stats3["docs_indexed_now"] == 1
+        assert len(vec3) == store3.chunk_count()
+    finally:
+        store3.close()
+
+    # Changed document content must re-index updated doc.
+    doc_a_mod = _doc("a.txt", "Kiran leads Team Pulse.")
+    store4, vec4, kg4, stats4 = build_or_load_shared_indexes(
+        [doc_a_mod], idx_dir, embedder, batch_size=2, max_tokens=180, overlap_tokens=16
+    )
+    try:
+        assert stats4["docs_indexed_now"] == 1
+        assert len(vec4) == store4.chunk_count()
+        assert any("Pulse" in kg4.get_entity(e.target_entity_id).name for e in kg4.all_edges())
+    finally:
+        store4.close()

@@ -103,10 +103,15 @@ class LangSmithTracer:
         run_type: str,
         inputs: dict[str, Any],
         outputs: dict[str, Any],
+        start_time: str | None = None,
+        end_time: str | None = None,
+        timing_mode: str = "retrospective_summary",
         metadata: dict[str, Any] | None = None,
     ) -> bool:
         cid = str(uuid.uuid4())
         now = _iso_utc()
+        st = start_time or now
+        et = end_time or now
         payload = {
             "id": cid,
             "name": name,
@@ -114,12 +119,12 @@ class LangSmithTracer:
             "session_name": self.project,
             "trace_id": parent_id,
             "parent_run_id": parent_id,
-            "dotted_order": f"{parent_dotted}.{_dotted(now, cid)}",
-            "start_time": now,
-            "end_time": now,
+            "dotted_order": f"{parent_dotted}.{_dotted(st, cid)}",
+            "start_time": st,
+            "end_time": et,
             "inputs": inputs,
             "outputs": outputs,
-            "extra": {"metadata": metadata or {}},
+            "extra": {"metadata": {"timing_mode": timing_mode, **(metadata or {})}},
         }
         return self._post("/runs", payload)
 
@@ -151,20 +156,27 @@ class LangSmithTracer:
         retrieval_ops: int = 0,
         cache_hit: bool = False,
         traffic_type: str = "evaluation",
+        parent_start_time: str | None = None,
+        parent_end_time: str | None = None,
+        span_timings: dict[str, tuple[str, str]] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> str | None:
-        """Emit parent chain trace + 6 privacy-safe child spans (no raw document content)."""
+        """Emit parent chain trace + 6 privacy-safe child spans with explicit timing_mode."""
         if not self.enabled:
             return None
         run_id = str(uuid.uuid4())
         now = _iso_utc()
-        root_dotted = _dotted(now, run_id)
+        root_start = parent_start_time or now
+        root_end = parent_end_time or now
+        parent_timing_mode = "measured" if (parent_start_time and parent_end_time) else "retrospective_summary"
+        root_dotted = _dotted(root_start, run_id)
         meta = {
             "strategy": strategy,
             "experiment_id": experiment_id,
             "generator_model": generator_model,
             "judge_model": judge_model,
             "traffic_type": traffic_type,
+            "timing_mode": parent_timing_mode,
             **(metadata or {}),
         }
         payload = {
@@ -174,8 +186,8 @@ class LangSmithTracer:
             "session_name": self.project,
             "trace_id": run_id,
             "dotted_order": root_dotted,
-            "start_time": now,
-            "end_time": now,
+            "start_time": root_start,
+            "end_time": root_end,
             "inputs": {"query": query},
             "outputs": {
                 "initial_route": initial_route,
@@ -234,6 +246,12 @@ class LangSmithTracer:
             ),
         ]
         for s_name, s_type, s_in, s_out in spans:
+            if span_timings and s_name in span_timings:
+                s_start, s_end = span_timings[s_name]
+                t_mode = "measured"
+            else:
+                s_start, s_end = None, None
+                t_mode = "retrospective_summary"
             self._emit_child(
                 parent_id=run_id,
                 parent_dotted=root_dotted,
@@ -241,6 +259,9 @@ class LangSmithTracer:
                 run_type=s_type,
                 inputs=s_in,
                 outputs=s_out,
+                start_time=s_start,
+                end_time=s_end,
+                timing_mode=t_mode,
                 metadata={"experiment_id": experiment_id, "traffic_type": traffic_type},
             )
         return run_id

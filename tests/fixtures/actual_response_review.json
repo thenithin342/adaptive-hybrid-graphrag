@@ -1,0 +1,65 @@
+{
+  "review_type": "author_manual_inspection_not_independent_crowd",
+  "source_artifact": "artifacts/m6_5v2_hotpot_shortspan_30/results.jsonl",
+  "note": "Manual inspection of actual M6.5v2 short_span benchmark responses illustrating EM/F1 vs faithfulness nuances and judge truncation failures. NOT independent human crowd labels.",
+  "examples": [
+    {
+      "query_id": "hotpotqa_fresh:5a7228f655429971e9dc9312",
+      "strategy": "bm25",
+      "answer": "The Company",
+      "answer_em": 1.0,
+      "answer_f1": 1.0,
+      "judge_status": "ok",
+      "faithfulness": 1.0,
+      "observation": "Exact short-span match supported by retrieved context."
+    },
+    {
+      "query_id": "hotpotqa_fresh:5a7e1a5455429965cec5ea5f",
+      "strategy": "adaptive",
+      "answer": "Lieutenant Commander Steve McGarrett",
+      "answer_em": 0.0,
+      "answer_f1": 0.6667,
+      "judge_status": "ok",
+      "faithfulness": 1.0,
+      "observation": "Extra title prefix lowers EM to 0.0 despite F1=0.667 and faithfulness=1.0."
+    },
+    {
+      "query_id": "hotpotqa_fresh:5a7e08305542995f4f4023ab",
+      "strategy": "bm25",
+      "answer": "Al-Karaji",
+      "answer_em": 0.0,
+      "answer_f1": 0.0,
+      "judge_status": "ok",
+      "faithfulness": 1.0,
+      "semantic_citation_support": 1.0,
+      "observation": "Judge rated faithful to supplied context even though answer missed HotpotQA gold span."
+    },
+    {
+      "query_id": "hotpotqa_fresh:5a7e08305542995f4f4023ab",
+      "strategy": "hybrid_rrf",
+      "answer": "Al-Karaji",
+      "answer_em": 0.0,
+      "answer_f1": 0.0,
+      "judge_status": "ok",
+      "faithfulness": 1.0,
+      "semantic_citation_support": 0.5,
+      "observation": "Same answer text scored 0.5 citation support (vs 1.0 on bm25) due to differing cited chunks."
+    },
+    {
+      "query_id": "hotpotqa_fresh:5a7605f85542994ccc91868d",
+      "strategy": "adaptive",
+      "answer": "Battle of Hürtgen Forest",
+      "answer_em": 1.0,
+      "answer_f1": 1.0,
+      "judge_status": "failed",
+      "observation": "Correct EM=1.0 answer suffered Groq HTTP 400 JSON truncation at max_tokens=512; must stay separate from 0.0."
+    },
+    {
+      "query_id": "hotpotqa_fresh:5a7228f655429971e9dc9312",
+      "strategy": "graph",
+      "answer": null,
+      "judge_status": "abstained",
+      "observation": "Standalone strict_rules graph abstained cleanly; excluded from conditional means and counted 0.0 in unconditional EM/F1."
+    }
+  ]
+}

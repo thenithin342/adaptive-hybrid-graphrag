@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import datetime
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _utc_now_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 from graphrag.config import ContextConfig, GenerationConfig
 from graphrag.engine import AdaptiveQueryRecord, AdaptiveRetrievalEngine
@@ -153,7 +158,15 @@ class GraphRAGPipeline:
         self.tracer = tracer
         self.online_evaluator = online_evaluator
 
-    def _finalize_observability(self, record: PipelineRunRecord, *, post_prune_ok: bool) -> None:
+    def _finalize_observability(
+        self,
+        record: PipelineRunRecord,
+        *,
+        post_prune_ok: bool,
+        parent_start_time: str | None = None,
+        parent_end_time: str | None = None,
+        span_timings: dict[str, tuple[str, str]] | None = None,
+    ) -> None:
         if self.tracer is None and self.online_evaluator is None:
             return
         res = record.result
@@ -186,6 +199,9 @@ class GraphRAGPipeline:
                 retrieval_ops=record.retrieval_record.retrieval_ops,
                 cache_hit=bool((gr.metadata or {}).get("cache_hit", False)) if gr else False,
                 traffic_type=self.online_evaluator.traffic_type if self.online_evaluator else "pipeline",
+                parent_start_time=parent_start_time,
+                parent_end_time=parent_end_time,
+                span_timings=span_timings,
             )
         if self.online_evaluator is not None:
             ev_text = "\n\n".join(f"[{c.chunk_id}] {c.text}" for c in ctx.chunks) if ctx else ""
@@ -201,8 +217,18 @@ class GraphRAGPipeline:
             )
 
     def answer(self, query: str, *, top_k: int | None = None) -> PipelineRunRecord:
+        p_start = _utc_now_iso()
         record, post_prune_ok = self._answer_impl(query, top_k=top_k)
-        self._finalize_observability(record, post_prune_ok=post_prune_ok)
+        p_end = _utc_now_iso()
+        # Capture actual parent wall-clock timestamps; child sub-stage durations are
+        # derived honestly as retrospective_summary unless measured per stage.
+        self._finalize_observability(
+            record,
+            post_prune_ok=post_prune_ok,
+            parent_start_time=p_start,
+            parent_end_time=p_end,
+            span_timings=None,
+        )
         return record
 
     def _answer_impl(self, query: str, *, top_k: int | None = None) -> tuple[PipelineRunRecord, bool]:

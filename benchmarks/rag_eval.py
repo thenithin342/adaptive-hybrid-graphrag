@@ -10,6 +10,7 @@ Gold answers and supporting facts are never passed to retrieval or generation.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -77,6 +78,10 @@ from graphrag.retrieval import (
 
 def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _utc_now_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def _hotpot_doc_id(title: str) -> str:
@@ -200,6 +205,89 @@ def load_fresh_hotpotqa_subset(
     return docs, eval_queries
 
 
+def load_predetermined_hotpotqa_subset(
+    json_path: Path, query_ids: Sequence[str]
+) -> tuple[list[ParsedDocument], list[dict[str, Any]]]:
+    """Load an exact predetermined list of HotpotQA query IDs with strict gold separation."""
+    if not json_path.is_file():
+        raise FileNotFoundError(f"HotpotQA JSON not found: {json_path}")
+    items = json.loads(json_path.read_text(encoding="utf-8"))
+    by_raw = {str(item["_id"]): item for item in items}
+    docs_by_id: dict[str, ParsedDocument] = {}
+    eval_queries: list[dict[str, Any]] = []
+    for full_qid in query_ids:
+        raw_id = full_qid.split(":", 1)[1] if ":" in full_qid else full_qid
+        if raw_id not in by_raw:
+            raise ValueError(f"Predetermined query_id not found in dataset: {full_qid}")
+        item = by_raw[raw_id]
+        title_to_doc_id: dict[str, str] = {}
+        for ctx_entry in item.get("context", []):
+            if not isinstance(ctx_entry, list) or len(ctx_entry) != 2:
+                continue
+            title = normalize_text(str(ctx_entry[0]))
+            sentences = ctx_entry[1]
+            if not isinstance(sentences, list):
+                continue
+            body = normalize_text(" ".join(str(s) for s in sentences))
+            full_text = f"{title}\n{body}".strip() if title else body
+            if not full_text:
+                continue
+            did = _hotpot_doc_id(title or full_text)
+            title_to_doc_id[title] = did
+            if did not in docs_by_id:
+                docs_by_id[did] = ParsedDocument(
+                    doc_id=did,
+                    source=title or did,
+                    title=title or did,
+                    text=full_text,
+                    content_hash=compute_text_hash(full_text),
+                    sections=((title, body),) if (title and body) else (("", full_text),),
+                    metadata={"file_type": "hotpotqa", "orig_title": title},
+                )
+        gold_doc_ids = sorted(
+            {
+                title_to_doc_id[normalize_text(str(sf[0]))]
+                for sf in item.get("supporting_facts", [])
+                if isinstance(sf, list)
+                and sf
+                and normalize_text(str(sf[0])) in title_to_doc_id
+            }
+        )
+        eval_queries.append(
+            {
+                "query_id": full_qid if ":" in full_qid else f"hotpotqa_fresh:{raw_id}",
+                "raw_id": raw_id,
+                "query": str(item["question"]).strip(),
+                "query_type": f"hotpot_{item.get('type', 'multi_hop')}",
+                "gold_answer": str(item.get("answer", "")),
+                "gold_doc_ids": gold_doc_ids,
+            }
+        )
+    docs = sorted(docs_by_id.values(), key=lambda d: d.doc_id)
+    return docs, eval_queries
+
+
+def _balanced_common_summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate ONLY query_ids present across ALL six strategies."""
+    qids_by_strat: dict[str, set[str]] = {s: set() for s in STRATEGIES}
+    for r in rows:
+        if r.get("strategy") in qids_by_strat:
+            qids_by_strat[r["strategy"]].add(str(r["query_id"]))
+    common_qids = sorted(set.intersection(*qids_by_strat.values())) if qids_by_strat else []
+    common_set = set(common_qids)
+    return {
+        "common_query_count": len(common_qids),
+        "common_query_ids": common_qids,
+        "per_strategy_counts": {s: len(qids_by_strat[s]) for s in STRATEGIES},
+        "by_strategy": {
+            s: aggregate_e2e_rows(
+                [r for r in rows if r["strategy"] == s and str(r["query_id"]) in common_set]
+            )
+            for s in STRATEGIES
+        },
+    }
+
+
 def _compute_experiment_fingerprint(payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -312,6 +400,7 @@ def run_e2e_eval(
     engine_config: EngineConfig | None = None,
     dataset_sha256: str = "",
     eval_context_relevance: bool = False,
+    cr_sample_size: int = 0,
     judge_pace_s: float = 0.0,
     resume: bool = True,
     stop_on_quota: bool = True,
@@ -334,9 +423,17 @@ def run_e2e_eval(
     gen = generator or MockGroundedGenerator()
     tr = tracer or LangSmithTracer(enabled=False)
 
+    judge_cfg_snapshot = (
+        judge.judge_config_snapshot()
+        if (judge is not None and hasattr(judge, "judge_config_snapshot"))
+        else {"provider": judge.provider if judge else "none", "model": judge.model if judge else "none"}
+    )
     gen_prompt_hash = _sha256_text(system_instructions_for_style(cfg.generation.answer_style))
-    judge_prompt_hash = _sha256_text(
-        JUDGE_SYSTEM_INSTRUCTIONS + ("\n" + CONTEXT_REL_SYSTEM_INSTRUCTIONS if eval_context_relevance else "")
+    judge_prompt_hash = str(
+        judge_cfg_snapshot.get("judge_prompt_sha256")
+        or _sha256_text(
+            JUDGE_SYSTEM_INSTRUCTIONS + ("\n" + CONTEXT_REL_SYSTEM_INSTRUCTIONS if eval_context_relevance else "")
+        )
     )
     corpus_fp = compute_corpus_fingerprint(docs)
     query_ids = [q["query_id"] for q in eval_queries]
@@ -348,23 +445,35 @@ def run_e2e_eval(
         "index_config_fingerprint": build_stats["config_fingerprint"],
         "generator_provider": getattr(gen, "provider", "unknown"),
         "generator_model": getattr(gen, "model", "unknown"),
-        "judge_provider": judge.provider if judge else "none",
-        "judge_model": judge.model if judge else "none",
+        "judge_config": judge_cfg_snapshot,
         "answer_style": cfg.generation.answer_style,
         "generation_prompt_sha256": gen_prompt_hash,
         "judge_prompt_sha256": judge_prompt_hash,
         "top_k": top_k,
         "eval_context_relevance": eval_context_relevance,
+        "cr_sample_size": cr_sample_size,
         "engine_config": asdict(cfg),
     }
     exp_fp = _compute_experiment_fingerprint(fp_payload)
     exp_id = experiment_id or f"m6_5_{exp_fp[:12]}"
 
-    # Strictly reject incompatible resume attempts.
-    if resume and manifest_path.is_file() and results_path.is_file():
+    # Strictly reject incompatible resume attempts AND legacy manifests missing experiment_fingerprint.
+    if resume and (manifest_path.is_file() or results_path.is_file()):
+        if not manifest_path.is_file():
+            store.close()
+            raise ValueError(
+                "Incompatible resume rejected: results.jsonl exists without manifest.json. "
+                "Use a new --out-dir or --no-resume."
+            )
         existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         prev_fp = existing_manifest.get("experiment_fingerprint")
-        if prev_fp and prev_fp != exp_fp:
+        if not prev_fp:
+            store.close()
+            raise ValueError(
+                "Incompatible resume rejected: legacy manifest is missing experiment_fingerprint. "
+                "Use a new --out-dir or --no-resume."
+            )
+        if prev_fp != exp_fp:
             store.close()
             raise ValueError(
                 f"Incompatible resume rejected: existing experiment_fingerprint={prev_fp[:12]} "
@@ -384,6 +493,11 @@ def run_e2e_eval(
         config=cfg,
     )
 
+    cr_target_qids = (
+        {q["query_id"] for q in eval_queries[:cr_sample_size]}
+        if (eval_context_relevance and cr_sample_size > 0)
+        else ({q["query_id"] for q in eval_queries} if eval_context_relevance else set())
+    )
     quota_stopped = False
     try:
         for item in eval_queries:
@@ -398,6 +512,8 @@ def run_e2e_eval(
                 if key in completed:
                     continue
 
+                p_start_iso = _utc_now_iso()
+                ret_start_iso = p_start_iso
                 t_ret0 = time.perf_counter()
                 extra_notes: tuple[str, ...] = ()
                 if strat == "bm25":
@@ -454,6 +570,7 @@ def run_e2e_eval(
                     suff_score = rec.result.trace.sufficiency_score
                     extra_notes = rec.result.trace.notes
                 retrieval_ms = (time.perf_counter() - t_ret0) * 1000
+                ret_end_iso = _utc_now_iso()
 
                 strict_doc_ids = dedupe_preserve_order([c.chunk.doc_id for c in cands])[:top_k]
                 doc_metrics = compute_query_metrics(strict_doc_ids, gold_doc_ids, qrels, k=top_k)
@@ -482,7 +599,10 @@ def run_e2e_eval(
                     "estimated_cost_usd": 0.0,
                     "billing_status": BILLING_STATUS_UNVERIFIED,
                 }
+                gen_start_iso: str | None = None
+                gen_end_iso: str | None = None
                 if not ret_abstained:
+                    gen_start_iso = _utc_now_iso()
                     stage = execute_grounded_stage(
                         query,
                         list(cands),
@@ -492,6 +612,7 @@ def run_e2e_eval(
                         generation_config=cfg.generation,
                         bridge_chunk_ids=bridge_ids,
                     )
+                    gen_end_iso = _utc_now_iso()
                     if stage["generation_error_type"] in {"QuotaExhaustedError", "BudgetExhaustedError"}:
                         if stop_on_quota:
                             quota_stopped = True
@@ -501,12 +622,13 @@ def run_e2e_eval(
                 abstained = bool(stage["abstained"])
                 evidence_text = str(stage["evidence_text"])
 
-                # Optional independent context-relevance check even when generation abstained/failed.
+                # Optional independent context-relevance check on predefined subset (incl. abstained queries).
                 indep_cr: float | None = None
+                indep_cr_evaluated = False
                 indep_cr_attempts = 0
                 indep_cr_pt = 0
                 indep_cr_ct = 0
-                if eval_context_relevance and judge is not None and cands:
+                if qid in cr_target_qids and judge is not None and cands:
                     ev_for_cr = evidence_text or "\n\n".join(
                         f"[{c.chunk.chunk_id}] {c.chunk.text}" for c in cands[:top_k]
                     )
@@ -515,10 +637,13 @@ def run_e2e_eval(
                             question=query, evidence_text=ev_for_cr
                         )
                         indep_cr = cr_val
+                        indep_cr_evaluated = cr_val is not None
                         indep_cr_attempts = cr_att
                         if not cr_hit:
                             indep_cr_pt = int(cr_pt or 0)
                             indep_cr_ct = int(cr_ct or 0)
+                        if judge_pace_s > 0.0 and not cr_hit and cr_val is not None:
+                            time.sleep(judge_pace_s)
                     except (QuotaExhaustedError, BudgetExhaustedError):
                         if stop_on_quota:
                             quota_stopped = True
@@ -581,6 +706,13 @@ def run_e2e_eval(
                 api_pt = (0 if gen_hit else gen_pt) + (0 if j_hit else j_pt) + indep_cr_pt
                 api_ct = (0 if gen_hit else gen_ct) + (0 if j_hit else j_ct) + indep_cr_ct
 
+                p_end_iso = _utc_now_iso()
+                span_timings: dict[str, tuple[str, str]] = {
+                    "retrieval": (ret_start_iso, ret_end_iso),
+                }
+                if gen_start_iso and gen_end_iso:
+                    span_timings["generation"] = (gen_start_iso, gen_end_iso)
+
                 ctx_obj = stage["context"]
                 run_id = tr.trace_pipeline_run(
                     query=query,
@@ -610,6 +742,9 @@ def run_e2e_eval(
                     retrieval_ops=ops,
                     cache_hit=gen_hit,
                     traffic_type="offline_evaluation",
+                    parent_start_time=p_start_iso,
+                    parent_end_time=p_end_iso,
+                    span_timings=span_timings,
                     metadata={"query_id": qid, "answer_style": cfg.generation.answer_style, "judge_status": judge_ev.status},
                 )
                 if run_id and judge_ev.status == "ok":
@@ -653,9 +788,9 @@ def run_e2e_eval(
                     "doc_recall_at_k": doc_metrics["recall_at_k"],
                     "doc_all_evidence_recall": doc_metrics["all_evidence_recall"],
                     "judge_status": judge_ev.status,
-                    "context_relevance": (
-                        judge_ev.context_relevance if judge_ev.context_relevance is not None else indep_cr
-                    ),
+                    "context_relevance": judge_ev.context_relevance,
+                    "independent_context_relevance": indep_cr,
+                    "indep_cr_evaluated": indep_cr_evaluated,
                     "faithfulness": judge_ev.faithfulness,
                     "answer_relevance": judge_ev.answer_relevance,
                     "semantic_citation_support": judge_ev.semantic_citation_support,
@@ -700,6 +835,22 @@ def run_e2e_eval(
     gen_budget_snap = gen.budget.snapshot() if getattr(gen, "budget", None) is not None else None
     judge_budget_snap = judge.budget.snapshot() if (judge and getattr(judge, "budget", None) is not None) else None
 
+    indep_rows = [r for r in all_rows if r.get("indep_cr_evaluated")]
+    indep_abstained = [r for r in indep_rows if r.get("abstained")]
+    indep_summary = {
+        "count": len(indep_rows),
+        "abstained_count": len(indep_abstained),
+        "mean_all": round(sum(float(r["independent_context_relevance"]) for r in indep_rows) / len(indep_rows), 4)
+        if indep_rows
+        else None,
+        "mean_abstained": round(
+            sum(float(r["independent_context_relevance"]) for r in indep_abstained) / len(indep_abstained), 4
+        )
+        if indep_abstained
+        else None,
+        "note": "Evaluated independently of generation success; separate from context_relevance on judged answers.",
+    }
+
     summary = {
         "experiment_id": exp_id,
         "experiment_fingerprint": exp_fp,
@@ -712,6 +863,8 @@ def run_e2e_eval(
             "generator": gen_budget_snap,
             "judge": judge_budget_snap,
         },
+        "balanced_common_subset": _balanced_common_summary(all_rows),
+        "independent_context_relevance_subset": indep_summary,
         "by_strategy": by_strategy,
         "paired_vs_hybrid_rrf": _paired_summary(all_rows, baseline="hybrid_rrf"),
     }
@@ -724,6 +877,7 @@ def run_e2e_eval(
         "command": command or " ".join(sys.argv),
         "generator_provider": getattr(gen, "provider", "unknown"),
         "generator_model": getattr(gen, "model", "unknown"),
+        "judge_config": judge_cfg_snapshot,
         "judge_provider": judge.provider if judge else "none",
         "judge_model": judge.model if judge else "none",
         "langsmith_enabled": tr.enabled,
@@ -774,6 +928,11 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--answer-style", choices=("grounded", "short_span"), default="grounded")
     parser.add_argument("--eval-context-relevance", action="store_true")
+    parser.add_argument("--cr-sample-size", type=int, default=0, help="Predefined query count for independent context relevance.")
+    parser.add_argument("--predetermined-manifest", type=Path, default=None, help="Reuse exact query_ids from a prior manifest.")
+    parser.add_argument("--judge-max-tokens", type=int, default=1024)
+    parser.add_argument("--judge-reasoning-effort", default="low")
+    parser.add_argument("--judge-reasoning-format", default="parsed")
     parser.add_argument("--judge-pace-s", type=float, default=0.0, help="Sleep seconds after uncached judge call (e.g. 6.5 for Groq 10 RPM).")
     parser.add_argument("--generator", choices=("mock", "gemini"), default="mock")
     parser.add_argument("--gemini-model", default=os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))
@@ -788,21 +947,25 @@ def main() -> None:
     parser.add_argument("--no-resume", action="store_true")
     args = parser.parse_args()
 
-    excluded = load_excluded_query_ids(
-        [
-            Path("artifacts/m5_hotpot_pilot/manifest.json"),
-            Path("artifacts/m5v2_hotpot_pilot/manifest.json"),
-            Path("artifacts/m6v2_hotpot_ablation_ext/manifest.json"),
-            Path("artifacts/m6_5_hotpot_pilot_10/manifest.json"),
-        ]
-    )
     dataset_sha = _file_sha256(args.data_path)
-    docs, eval_queries = load_fresh_hotpotqa_subset(
-        args.data_path,
-        sample_size=args.sample_size,
-        seed=args.seed,
-        exclude_query_ids=excluded,
-    )
+    if args.predetermined_manifest is not None:
+        pm = json.loads(args.predetermined_manifest.read_text(encoding="utf-8"))
+        docs, eval_queries = load_predetermined_hotpotqa_subset(args.data_path, pm["query_ids"])
+    else:
+        excluded = load_excluded_query_ids(
+            [
+                Path("artifacts/m5_hotpot_pilot/manifest.json"),
+                Path("artifacts/m5v2_hotpot_pilot/manifest.json"),
+                Path("artifacts/m6v2_hotpot_ablation_ext/manifest.json"),
+                Path("artifacts/m6_5_hotpot_pilot_10/manifest.json"),
+            ]
+        )
+        docs, eval_queries = load_fresh_hotpotqa_subset(
+            args.data_path,
+            sample_size=args.sample_size,
+            seed=args.seed,
+            exclude_query_ids=excluded,
+        )
     cache = DiskResponseCache(args.cache_dir)
     gen_budget = APIBudget(max_calls=args.max_calls, max_total_tokens=args.max_tokens)
     judge_budget = APIBudget(max_calls=args.max_calls, max_total_tokens=args.max_tokens)
@@ -822,7 +985,14 @@ def main() -> None:
         else MockGroundedGenerator()
     )
     judge: GroqJudge | None = (
-        GroqJudge(model=args.groq_model, cache=cache, budget=judge_budget)
+        GroqJudge(
+            model=args.groq_model,
+            max_output_tokens=args.judge_max_tokens,
+            reasoning_effort=None if args.judge_reasoning_effort == "none" else args.judge_reasoning_effort,
+            reasoning_format=None if args.judge_reasoning_format == "none" else args.judge_reasoning_format,
+            cache=cache,
+            budget=judge_budget,
+        )
         if args.judge == "groq"
         else None
     )
@@ -847,6 +1017,7 @@ def main() -> None:
         engine_config=cfg,
         dataset_sha256=dataset_sha,
         eval_context_relevance=args.eval_context_relevance,
+        cr_sample_size=args.cr_sample_size,
         judge_pace_s=args.judge_pace_s,
         resume=not args.no_resume,
     )

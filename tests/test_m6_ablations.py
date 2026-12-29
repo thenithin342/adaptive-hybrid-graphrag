@@ -97,3 +97,79 @@ def test_run_ablations_a0_to_a8_smoke(tmp_path: Path) -> None:
     }
     assert (tmp_path / "out" / "ablation_results.jsonl").is_file()
     assert (tmp_path / "out" / "ablation_summary.json").is_file()
+    manifest_path = tmp_path / "out" / "ablation_manifest.json"
+    assert manifest_path.is_file()
+    import json
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for key in (
+        "commit_sha",
+        "dirty_worktree",
+        "corpus_fingerprint",
+        "index_config_fingerprint",
+        "query_ids",
+        "ablation_descriptions",
+        "bootstrap_settings",
+    ):
+        assert key in manifest
+
+
+def test_a2_no_escalation_executes_both_hybrid_components_and_mentions_not_factual() -> None:
+    from graphrag.config import EngineBudgetConfig, EngineConfig
+    from graphrag.engine import AdaptiveRetrievalEngine
+    from graphrag.evidence import EvidenceChecker
+    from graphrag.models import Candidate
+    from graphrag.routing import RoutingDecision
+
+    class _HybridRouter:
+        def route(self, query: str) -> RoutingDecision:
+            return RoutingDecision(strategy="hybrid_rrf", triggered_rules=("test_hybrid",))
+
+    class _SpyRetriever:
+        def __init__(self, name: str, cands: list[Candidate]) -> None:
+            self.name = name
+            self._cands = cands
+            self.calls = 0
+
+        def retrieve(self, query: str, top_k: int = 5) -> list[Candidate]:
+            self.calls += 1
+            return self._cands[:top_k]
+
+    weak = Chunk("w1", "d1", "Unrelated note.", "w.txt")
+    bm25 = _SpyRetriever("bm25", [Candidate(weak, 0.5, 1, "bm25")])
+    dense = _SpyRetriever("dense", [Candidate(weak, 0.15, 1, "dense")])
+    graph = _SpyRetriever("graph", [Candidate(weak, 0.9, 1, "graph")])
+
+    engine = AdaptiveRetrievalEngine(
+        {"bm25": bm25, "dense": dense, "graph": graph},
+        router=_HybridRouter(),
+        config=EngineConfig(
+            budget=EngineBudgetConfig(max_retrieval_ops=3, allow_escalation=False)
+        ),
+    )
+    rec = engine.run("Which division owns service E-9999?")
+    # Both hybrid base strategies MUST execute even with fallback disabled.
+    assert bm25.calls == 1
+    assert dense.calls == 1
+    assert graph.calls == 0
+    assert rec.retrieval_ops == 2
+    assert rec.result.trace.escalated is False
+    assert rec.result.abstained is True
+    assert rec.result.trace.stop_reason == "fallback_disabled"
+
+    # Weak associative MENTIONS edges must NOT satisfy factual multi-hop chain completeness.
+    kg = KnowledgeGraph(extraction_mode="extended_rules", include_associative_mentions=True)
+    e_nora = kg.add_entity("Nora")
+    e_team = kg.add_entity("Team Pulse")
+    e_div = kg.add_entity("Audit Division")
+    c1 = Chunk("c1", "d1", "Nora and Team Pulse met.", "d1.txt")
+    c2 = Chunk("c2", "d2", "Team Pulse and Audit Division met.", "d2.txt")
+    kg.add_edge(e_nora, "MENTIONS", e_team, ["c1"], edge_kind="associative", confidence=0.35)
+    kg.add_edge(e_team, "MENTIONS", e_div, ["c2"], edge_kind="associative", confidence=0.35)
+    assessment = EvidenceChecker(knowledge_graph=kg).assess(
+        "Which division owns the service developed by Nora's team?",
+        [
+            Candidate(c1, 0.9, 1, "graph", ("Nora ->[MENTIONS]-> Team Pulse",)),
+            Candidate(c2, 0.9, 2, "graph", ("Team Pulse ->[MENTIONS]-> Audit Division",)),
+        ],
+    )
+    assert assessment.sufficient is False

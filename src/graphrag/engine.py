@@ -261,6 +261,9 @@ class AdaptiveRetrievalEngine:
                 if budget_exceeded
                 else "sufficient_evidence"
             )
+        elif not budget.allow_escalation:
+            stop_reason = "fallback_disabled"
+            notes.append("escalation:disabled")
         else:
             # Phase 2: Budget-aware escalation to unused complementary strategies.
             while not assessment.sufficient:

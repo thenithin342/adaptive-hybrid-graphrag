@@ -286,6 +286,9 @@ class EvidenceChecker:
                 if cand_edges:
                     adj: dict[str, list[tuple[str, str]]] = {}
                     for edge in cand_edges:
+                        # Weak associative MENTIONS links do not prove factual chain connectivity.
+                        if edge.relation == "MENTIONS":
+                            continue
                         adj.setdefault(edge.source_entity_id, []).append((edge.target_entity_id, edge.relation))
                         adj.setdefault(edge.target_entity_id, []).append((edge.source_entity_id, edge.relation))
                     visited: set[str] = set(seeds)

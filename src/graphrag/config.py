@@ -58,6 +58,7 @@ class EngineBudgetConfig:
     rrf_k: int = 60
     preserve_graph_bridges: bool = True
     max_bridge_chunks: int = 3
+    allow_escalation: bool = True
     escalation_order: tuple[str, ...] = ("bm25", "dense", "graph")
 
     def __post_init__(self) -> None:

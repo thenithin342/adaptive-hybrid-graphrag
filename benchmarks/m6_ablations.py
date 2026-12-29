@@ -6,9 +6,10 @@ import argparse
 import json
 import random
 import statistics
+import sys
 import time
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,12 @@ from benchmarks.datasets import (
     load_technical_supplemental,
 )
 from benchmarks.metrics import aggregate_rows, compute_query_metrics, dedupe_preserve_order
-from benchmarks.run_eval import build_or_load_shared_indexes, get_rss_mib
+from benchmarks.run_eval import (
+    _git_info,
+    _load_dataset_file_hashes,
+    build_or_load_shared_indexes,
+    get_rss_mib,
+)
 from graphrag.config import EngineBudgetConfig, EngineConfig, EvidenceConfig, RouterConfig
 from graphrag.engine import AdaptiveRetrievalEngine
 from graphrag.evidence import EvidenceChecker
@@ -34,6 +40,18 @@ from graphrag.retrieval import BM25Retriever, DenseRetriever, HybridRRFRetriever
 from graphrag.routing import RoutingDecision
 
 ABLATION_IDS = ("A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8")
+
+ABLATION_DESCRIPTIONS: dict[str, str] = {
+    "A0": "Complete adaptive system (rule router, escalation enabled).",
+    "A1": "Fixed initial hybrid_rrf route with fallback escalation retained.",
+    "A2": "Fallback disabled (allow_escalation=False; full initial strategy incl. both hybrid_rrf components executes).",
+    "A3": "Graph retrieval disabled (removes graph retriever only; router/evidence checker retain KG reference).",
+    "A4": "BM25 retrieval disabled.",
+    "A5": "Dense retrieval disabled.",
+    "A6": "Abstention policy disabled for retrieval-only evaluation (evidence checker still guides escalation).",
+    "A7": "Tighter graph-pruning budget sensitivity (max_hops=1, max_expanded_nodes=8, max_edges=50).",
+    "A8": "Graph bridge preservation disabled (preserve_graph_bridges=False).",
+}
 
 
 class _FixedStrategyRouter:
@@ -158,8 +176,8 @@ def _build_ablation_engine(
             False,
         )
     if ablation_id == "A2":
-        # Fallback disabled -> single op (no escalation).
-        cfg = replace(base_cfg, budget=replace(base_cfg.budget, max_retrieval_ops=1))
+        # Pure fallback disabled: execute full initial route (incl. both hybrid_rrf components).
+        cfg = replace(base_cfg, budget=replace(base_cfg.budget, allow_escalation=False))
         return AdaptiveRetrievalEngine(all_ret, knowledge_graph=kg, config=cfg), False
     if ablation_id == "A3":
         # Graph retrieval disabled.
@@ -306,6 +324,7 @@ def run_ablations(
                 }
 
         graph_cmp = run_graph_extraction_comparison(store, queries, top_k=top_k)
+        commit_sha, dirty = _git_info()
         result = {
             "dataset": bundle.name,
             "setting": bundle.setting,
@@ -314,15 +333,38 @@ def run_ablations(
             "include_mentions": include_mentions,
             "evidence_threshold": evidence_threshold,
             "query_count": len(queries),
+            "ablation_descriptions": ABLATION_DESCRIPTIONS,
+            "bootstrap_settings": {"n_resamples": 2000, "seed": 42, "alpha": 0.05},
             "build_stats": build_stats,
             "ablations": summaries,
             "paired_vs_A0": paired_vs_a0,
             "graph_extraction_comparison": graph_cmp,
         }
+        manifest = {
+            "commit_sha": commit_sha,
+            "dirty_worktree": dirty,
+            "command": " ".join(sys.argv),
+            "dataset_manifest": bundle.manifest,
+            "dataset_file_hashes": _load_dataset_file_hashes(),
+            "corpus_fingerprint": build_stats["corpus_fingerprint"],
+            "index_config_fingerprint": build_stats["config_fingerprint"],
+            "query_ids": [q.query_id for q in queries],
+            "split": split,
+            "top_k": top_k,
+            "graph_mode": graph_mode,
+            "include_mentions": include_mentions,
+            "model_name": embedder.model_name,
+            "model_revision": getattr(embedder, "model_revision", ""),
+            "engine_config": asdict(base_cfg),
+            "ablation_descriptions": ABLATION_DESCRIPTIONS,
+            "bootstrap_settings": {"n_resamples": 2000, "seed": 42, "alpha": 0.05},
+            "note": "Historical M6 artifacts (m6_*) used max_retrieval_ops=1 for A2 (one-op limit). m6v2_* uses allow_escalation=False.",
+        }
         with open(out_dir / "ablation_results.jsonl", "w", encoding="utf-8") as fh:
             for r in all_rows:
                 fh.write(json.dumps(r) + "\n")
         (out_dir / "ablation_summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        (out_dir / "ablation_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         return result
     finally:
         store.close()

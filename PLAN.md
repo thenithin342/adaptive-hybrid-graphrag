@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine — Implementation Plan
 
-Status: M0–M6 implemented and verified; M7 pending.
+Status: M0–M6.5 implemented and verified; M7 pending.
 Technical reference: Adaptive_Hybrid_GraphRAG_Technical_Reference.docx.
 This plan is also the concise product requirements document (PRD).
 
@@ -31,6 +31,7 @@ Define small typed interfaces for Chunk, Entity, Edge, Candidate, RetrievalTrace
 - [x] M4: add LLM adapter, citation-grounded answer prompt, mock generation, source/citation validation and optional FastAPI endpoint. No provider-specific lock-in. Ensure failure, timeout and unavailable API behavior is explicit.
 - [x] M5: create reproducible shared corpus and benchmark splits, run retrieval-only evaluation first; compare BM25, vector, fixed hybrid, graph, always-on all retrievers, adaptive. Same inputs, generator (if applicable), context limits and evaluation protocol. Sample ~500–1,000 questions if feasible; pilot on ~50–100 first.
 - [x] M6: run ablations (router, fallback, graph, BM25, pruning, reranker, context budget); report per-query-type and overall metrics plus failure cases and offline cost. Compare rule/ML router if implemented. Publish actual results only.
+- [x] M6.5: end-to-end RAG evaluation and observability (Gemini `gemini-3.5-flash-lite` generation, blinded Groq `openai/gpt-oss-20b` RAG Triad judge, opt-in LangSmith REST base tracing without LangChain rewrite, offline mock tests, fresh 10-query held-out HotpotQA B1–B6 pilot). Zero paid calls; API-free mock default preserved.
 - [ ] M7: document architecture, usage, benchmark commands/results, limitations and reproducibility; optional simple UI for query trace. Verify clean installation and tests from scratch; prepare resume claims from measured results.
 
 ## 5. Evaluation protocol

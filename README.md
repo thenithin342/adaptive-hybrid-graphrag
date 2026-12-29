@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine
 
-Status: **M6 complete (configurable graph extractor comparison separating explicit vs associative edges, A0–A8 ablations with paired bootstrap 95% CIs, and verified component trade-offs).** Final documentation/cleanup (M7) pending.
+Status: **M6.5 complete (end-to-end RAG evaluation & observability with Gemini `gemini-3.5-flash-lite`, blinded Groq `openai/gpt-oss-20b` RAG Triad judge, and opt-in LangSmith REST base tracing; API-free mock default preserved).** Final documentation/cleanup (M7) pending.
 
 ## Problem and Goal
 Fixed retrieval strategies miss exact identifiers, paraphrases, or connected multi-hop evidence, or perform unnecessary work on simple queries. This project builds a CPU-first, budget-aware retrieval engine combining SQLite FTS5/BM25, compact dense embeddings, and bounded knowledge-graph traversal with evidence-based escalation and verifiable citations (or abstention).
@@ -83,7 +83,23 @@ $env:HF_HUB_OFFLINE="1"
 $env:HF_HUB_OFFLINE="1"
 .venv\Scripts\python.exe -m benchmarks.m6_ablations --dataset beir_scifact --data-path data/scifact --split test --sample-size 300 --max-corpus-docs 900 --seed 42 --val-fraction 0.3 --top-k 5 --index-dir artifacts/indexes/scifact_stagec_900 --out-dir artifacts/m6v2_scifact_ablation_strict
 .venv\Scripts\python.exe -m benchmarks.m6_ablations --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --graph-mode extended_rules --include-mentions --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m6v2_hotpot_ablation_ext
+
+# M6.5: End-to-end RAG evaluation (API-free mock default, or opt-in Gemini + Groq + LangSmith from local .env)
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.rag_eval --sample-size 10 --seed 2026 --top-k 5 --generator mock --judge none --out-dir artifacts/m6_5_mock_smoke
+# Live free-tier pilot (requires local .env with GEMINI_API_KEY, GROQ_API_KEY, optional LANGSMITH_API_KEY):
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.rag_eval --sample-size 10 --seed 2026 --top-k 5 --generator gemini --judge groq --langsmith --max-calls 120 --max-tokens 200000 --index-dir artifacts/indexes/hotpot_m6_5_fresh_10 --out-dir artifacts/m6_5_hotpot_pilot_10
 ```
+
+**M6.5 Verified Live Pilot Summary (`artifacts/m6_5_hotpot_pilot_10`, 10 fresh held-out HotpotQA queries × B1–B6 = 60 rows, `gemini-3.5-flash-lite` + blinded `openai/gpt-oss-20b`, `$0.00` cost, `0` API errors):**
+- `bm25`: coverage `0.70`, EM `0.286`, F1 `0.456`, faithfulness `0.993`, overall task success `0.70`
+- `dense`: coverage `0.60`, EM `0.167`, F1 `0.356`, faithfulness `1.000`, overall task success `0.60`
+- `hybrid_rrf`: coverage `0.70`, EM `0.286`, F1 `0.434`, faithfulness `0.993`, overall task success `0.70`
+- `graph` (`strict_rules`): coverage `0.00` (`10/10` abstained; conditional metrics `null`, kept separate from `0.0`)
+- `always_on`: coverage `0.80`, EM `0.125`, F1 `0.336`, faithfulness `0.988`, overall task success `0.80`
+- `adaptive`: coverage `0.60`, EM `0.167`, F1 `0.356`, faithfulness `1.000`, overall task success `0.60` (`ΔF1` vs `hybrid_rrf` on `n=6` mutually answered: `+0.0172`)
+- **Caveats:** `adaptive` hit `DiskResponseCache` whenever its context matched `dense`, so its raw `generation_ms` (`16.89 ms`) is **not** a cold-API latency comparison against uncached baselines. Groq judge scores (`0.95–1.00`) are ceiling-heavy on grounded sentence answers even when short-span HotpotQA EM/F1 is lower (`0.125–0.456`). `gemini-2.5-flash` returned HTTP 404 for new keys; default updated to `gemini-3.5-flash-lite`. Groq required a non-default `User-Agent` header to avoid Cloudflare HTTP 403 `error code: 1010`.
 
 **Important M5 Benchmark Limitations:**
 - **Zero graph recall on sampled public datasets:** Rule-based extraction produced only `12 nodes / 6 edges` on SciFact (900 abstracts) and `6 nodes / 3 edges` on HotpotQA (~800 Wikipedia paragraphs), yielding **`0.000` recall** for standalone `graph` retrieval on both public datasets. No GraphRAG improvement on public benchmarks is claimed.

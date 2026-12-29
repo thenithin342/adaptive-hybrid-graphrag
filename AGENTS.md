@@ -3,7 +3,7 @@
 ## Read first
 - PLAN.md is the source of truth for requirements, milestones and acceptance criteria.
 - Adaptive_Hybrid_GraphRAG_Technical_Reference.docx explains the research motivations, architecture, alternatives, metrics and interview questions.
-- Current status: M0–M6 implemented and verified; next milestone is M7 (final docs, clean-install verification, optional UI, resume claims from measured results).
+- Current status: M0–M6.5 implemented and verified; next milestone is M7 (final docs, clean-install verification, optional UI, resume claims from measured results).
 - Continue one verified milestone at a time starting from the next unchecked milestone in PLAN.md.
 
 ## Constraints
@@ -29,9 +29,9 @@
   - M3 pre-M4 integrity fixes committed and pushed to `origin/main` (`d0c4b48`: `fix: validate multi-hop evidence completeness and retrieval provenance integrity`).
   - M4 implemented & hardened, committed and pushed to `origin/main` (`01c8b7b`: `fix: enforce grounded context integrity and generation response validation`, on top of `cb46486`).
   - M5 implemented & methodologically hardened, committed and pushed to `origin/main` (`f65dac1`: `fix: ensure fair benchmark evaluation and corpus cache reproducibility`).
-  - M6 implemented & audited (`1f075a8`, plus pure-fallback `A2` & manifest fix `9a67344`): `src/graphrag/config.py` (`allow_escalation: bool = True`), `src/graphrag/engine.py` (clean `fallback_disabled` stop without truncating initial `hybrid_rrf`), `src/graphrag/evidence.py` (associative `MENTIONS` edges excluded from proving factual multi-hop chain connectivity), `src/graphrag/graph.py` (`strict_rules` default; `extended_rules` + optional `include_associative_mentions` explicitly experimental), `benchmarks/m6_ablations.py` (clarified A0–A8 descriptions + `ablation_manifest.json`), `tests/test_m6_ablations.py`.
-- Environment: Windows AMD64, 16 logical CPUs, 15.69 GB total RAM (~4.76 GB available at M5 check), `C:` ~244.6 GB free, `D:` ~254.9 GB free, Python 3.12.13 (`.venv`), SQLite 3.50.4 (FTS5), `networkx==3.7`, `numpy==2.5.5`, `beautifulsoup4==4.15.0`, `torch==2.16.0+cpu` (`pytorch-cpu` index in `pyproject.toml`), `transformers==5.27.1`, `pytest==8.4.2`, Git 2.49.0.windows.1, `uv`, `gh` logged in as `thenithin342`.
-- Next: M7 final documentation, clean-install verification from scratch, and evidence-backed resume bullets (after final M6 review).
+  - M6 implemented & audited (`1f075a8`, plus pure-fallback `A2` & manifest fix `9a67344`, docs `9760c0a`).
+  - M6.5 implemented & verified: `src/graphrag/env.py`, `src/graphrag/eval_metrics.py` (stdlib latency helper, no `benchmarks` import), `src/graphrag/providers.py` (`GeminiGenerator` defaulting to `gemini-3.5-flash-lite` after HTTP 404 on `gemini-2.5-flash`, `GroqJudge` defaulting to `openai/gpt-oss-20b` with custom `User-Agent` to avoid Cloudflare 1010, disk SHA-256 cache, `APIBudget`, bounded HTTP 429/5xx retries, secret-safe errors), `src/graphrag/observability.py` (opt-in `LangSmithTracer` REST `/runs` & `/feedback` disabled by default + bounded async `OnlineEvaluator`), `benchmarks/rag_eval.py`, `tests/test_m6_5_eval_observability.py`, `.env.example` placeholders only (`.env` gitignored).
+- Next: M7 final documentation, clean-install verification from scratch, and evidence-backed resume bullets.
 - Decisions locked: Python 3.12 via `uv` (`uv.lock` verified via `uv lock --check`); API-free `MockGroundedGenerator` default; FastAPI deferred; CPU-only (`torch==2.16.0+cpu`); `transformers` mean-pooling embedder pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`; NumPy exact vector search; `NetworkX MultiDiGraph` checksummed JSON persistence; `strict_rules` default (`extended_with_mentions` experimental only); explicit vs associative edges strictly separated.
 - Tests/benchmarks:
   - Offline suite (`.venv`, no `PYTHONPATH`): `.venv\Scripts\python.exe -m pytest -v` → `57 passed, 1 deselected in 4.66s`.

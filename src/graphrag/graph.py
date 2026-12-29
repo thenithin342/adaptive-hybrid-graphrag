@@ -123,6 +123,91 @@ _RELATION_PATTERNS: tuple[tuple[str, re.Pattern[str], float], ...] = (
     ),
 )
 
+_EXTENDED_ENTITY = r"[A-Za-z0-9][A-Za-z0-9\-_./]{1,30}(?:\s+[A-Za-z0-9][A-Za-z0-9\-_./]{1,25}){0,3}"
+
+# Additional scientific & encyclopedic explicit patterns enabled only in 'extended_rules'.
+_EXTENDED_RELATION_PATTERNS: tuple[tuple[str, re.Pattern[str], float], ...] = (
+    (
+        "INHIBITS",
+        re.compile(
+            rf"(?P<subj>{_EXTENDED_ENTITY})\s+(?:inhibits?|suppresses?|blocks?|prevents?|reduces?)\s+(?:the\s+)?(?P<obj>{_EXTENDED_ENTITY})",
+            re.IGNORECASE,
+        ),
+        0.75,
+    ),
+    (
+        "ACTIVATES",
+        re.compile(
+            rf"(?P<subj>{_EXTENDED_ENTITY})\s+(?:activates?|induces?|promotes?|increases?|stimulates?)\s+(?:the\s+)?(?P<obj>{_EXTENDED_ENTITY})",
+            re.IGNORECASE,
+        ),
+        0.75,
+    ),
+    (
+        "REGULATES",
+        re.compile(
+            rf"(?P<subj>{_EXTENDED_ENTITY})\s+(?:regulates?|controls?|modulates?|mediates?)\s+(?:the\s+)?(?P<obj>{_EXTENDED_ENTITY})",
+            re.IGNORECASE,
+        ),
+        0.75,
+    ),
+    (
+        "ENCODES",
+        re.compile(
+            rf"(?P<subj>{_EXTENDED_ENTITY})\s+(?:encodes?|expresses?|codes?\s+for)\s+(?:the\s+)?(?P<obj>{_EXTENDED_ENTITY})",
+            re.IGNORECASE,
+        ),
+        0.75,
+    ),
+    (
+        "ASSOCIATED_WITH",
+        re.compile(
+            rf"(?P<subj>{_EXTENDED_ENTITY})\s+(?:is\s+associated\s+with|associated\s+with|correlates?\s+with|linked\s+to)\s+(?:the\s+)?(?P<obj>{_EXTENDED_ENTITY})",
+            re.IGNORECASE,
+        ),
+        0.70,
+    ),
+    (
+        "BORN_IN",
+        re.compile(
+            rf"(?P<subj>{_ENTITY_PHRASE})\s+(?:was\s+)?born\s+(?:[A-Za-z]+\s+\d{{1,2}},?\s+\d{{4}}\s+)?in\s+(?P<obj>{_ENTITY_PHRASE})",
+        ),
+        0.85,
+    ),
+    (
+        "FOUNDED",
+        re.compile(
+            rf"(?P<subj>{_ENTITY_PHRASE})\s+(?:founded|co-founded|established)\s+(?:the\s+)?(?P<obj>{_ENTITY_PHRASE})",
+        ),
+        0.85,
+    ),
+    (
+        "AUTHORED",
+        re.compile(
+            rf"(?P<subj>{_ENTITY_PHRASE})\s+(?:wrote|authored|composed|directed|produced)\s+(?:the\s+)?(?P<obj>{_ENTITY_PHRASE})",
+        ),
+        0.85,
+    ),
+    (
+        "MEMBER_OF",
+        re.compile(
+            rf"(?P<subj>{_ENTITY_PHRASE})\s+(?:is|was)\s+(?:a\s+|an\s+)?(?:member|drummer|singer|founder|director|leader|host|editor|author|president|governor|senator)\s+(?:of|for)\s+(?:the\s+)?(?P<obj>{_ENTITY_PHRASE})",
+        ),
+        0.80,
+    ),
+    (
+        "NAMED_AFTER",
+        re.compile(
+            rf"(?P<subj>{_ENTITY_PHRASE})\s+(?:is|was)?\s*named\s+(?:after|for)\s+(?:the\s+)?(?P<obj>{_ENTITY_PHRASE})",
+        ),
+        0.85,
+    ),
+)
+
+_CAPITALIZED_SPAN_RE = re.compile(
+    r"\b([A-Z][a-zA-Z0-9]+(?:\s+[A-Z][a-zA-Z0-9]+){0,3})\b"
+)
+
 _RELATION_QUERY_HINTS: dict[str, frozenset[str]] = {
     "MANAGES": frozenset({"manage", "manages", "manager", "lead", "leads", "team", "head", "heads", "direct"}),
     "DEVELOPED": frozenset({"develop", "developed", "build", "built", "create", "created", "author", "design", "product", "system", "service"}),
@@ -136,6 +221,17 @@ _RELATION_QUERY_HINTS: dict[str, frozenset[str]] = {
     "RESOLVES": frozenset({"fix", "fixes", "resolve", "resolves", "mitigate", "solution"}),
     "PREVIOUSLY_WORKED_IN": frozenset({"previous", "previously", "former", "formerly", "used", "prior", "past"}),
     "WORKED_IN": frozenset({"work", "worked", "previous", "formerly", "department"}),
+    "INHIBITS": frozenset({"inhibit", "inhibits", "suppress", "block", "prevent", "reduce"}),
+    "ACTIVATES": frozenset({"activate", "activates", "induce", "induces", "promote", "increase"}),
+    "REGULATES": frozenset({"regulate", "regulates", "control", "modulate", "mediate"}),
+    "ENCODES": frozenset({"encode", "encodes", "express", "expresses"}),
+    "ASSOCIATED_WITH": frozenset({"associated", "correlate", "linked", "risk"}),
+    "BORN_IN": frozenset({"born", "birthplace", "where", "from"}),
+    "FOUNDED": frozenset({"founded", "founder", "established"}),
+    "AUTHORED": frozenset({"wrote", "written", "author", "composed", "directed", "produced", "music"}),
+    "MEMBER_OF": frozenset({"member", "band", "group", "part", "served"}),
+    "NAMED_AFTER": frozenset({"named", "after"}),
+    "MENTIONS": frozenset(),
 }
 
 _PAST_QUERY_WORDS = frozenset({"previous", "previously", "former", "formerly", "prior", "past", "used"})
@@ -197,19 +293,34 @@ def _is_valid_entity_span(span: str) -> bool:
     return True
 
 
-def _extract_triples_from_text(text: str) -> list[tuple[str, str, str, float]]:
-    """Extract (subject_name, relation, object_name, confidence) triples using rules."""
-    triples: list[tuple[str, str, str, float]] = []
+def _extract_triples_from_text(
+    text: str, *, mode: str = "strict_rules"
+) -> list[tuple[str, str, str, float, str]]:
+    """Extract (subject_name, relation, object_name, confidence, edge_kind) triples.
+
+    mode='strict_rules' preserves the original M2/M5 rule-based extractor exactly.
+    mode='extended_rules' adds domain-general scientific & encyclopedic patterns.
+    """
+    patterns = (
+        _RELATION_PATTERNS
+        if mode == "strict_rules"
+        else (_RELATION_PATTERNS + _EXTENDED_RELATION_PATTERNS)
+    )
+    triples: list[tuple[str, str, str, float, str]] = []
     seen: set[tuple[str, str, str]] = set()
     for sentence in _SENTENCE_SPLIT_RE.split(text):
         sent = sentence.strip()
         if not sent:
             continue
-        for relation, pattern, confidence in _RELATION_PATTERNS:
+        for relation, pattern, confidence in patterns:
             for match in pattern.finditer(sent):
                 subj = _display_entity_name(match.group("subj"))
                 obj = _display_entity_name(match.group("obj"))
                 if not _is_valid_entity_span(subj) or not _is_valid_entity_span(obj):
+                    continue
+                if subj.lower().split()[0] in _NOISE_ENTITY_WORDS and mode != "strict_rules":
+                    continue
+                if obj.lower().split()[-1] in _NOISE_ENTITY_WORDS and mode != "strict_rules":
                     continue
                 if normalize_entity_name(subj) == normalize_entity_name(obj):
                     continue
@@ -217,7 +328,40 @@ def _extract_triples_from_text(text: str) -> list[tuple[str, str, str, float]]:
                 if key in seen:
                     continue
                 seen.add(key)
-                triples.append((subj, relation, obj, confidence))
+                triples.append((subj, relation, obj, confidence, "explicit"))
+    return triples
+
+
+def _extract_associative_mentions(
+    title: str, text: str, *, max_mentions: int = 8
+) -> list[tuple[str, str, str, float, str]]:
+    """Extract weak title->entity MENTIONS links explicitly marked edge_kind='associative'.
+
+    Never treats co-occurrence as a factual semantic relationship.
+    """
+    clean_title = _display_entity_name(title)
+    if not _is_valid_entity_span(clean_title) or len(clean_title) < 3:
+        return []
+    if clean_title.lower() in _NOISE_ENTITY_WORDS or clean_title.isdigit():
+        return []
+    norm_title = normalize_entity_name(clean_title)
+    triples: list[tuple[str, str, str, float, str]] = []
+    seen: set[str] = set()
+    for match in _CAPITALIZED_SPAN_RE.finditer(text):
+        cand = _display_entity_name(match.group(1))
+        if not _is_valid_entity_span(cand):
+            continue
+        norm_cand = normalize_entity_name(cand)
+        if not norm_cand or norm_cand == norm_title or norm_cand in seen:
+            continue
+        if len(norm_cand) < 3 or norm_cand in _NOISE_ENTITY_WORDS:
+            continue
+        if norm_cand.split()[0] in _NOISE_ENTITY_WORDS:
+            continue
+        seen.add(norm_cand)
+        triples.append((clean_title, "MENTIONS", cand, 0.35, "associative"))
+        if len(triples) >= max_mentions:
+            break
     return triples
 
 
@@ -289,7 +433,16 @@ class TraversalStats:
 class KnowledgeGraph:
     """Source-backed NetworkX MultiDiGraph with conservative entity resolution."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        extraction_mode: str = "strict_rules",
+        include_associative_mentions: bool = False,
+    ) -> None:
+        if extraction_mode not in {"strict_rules", "extended_rules"}:
+            raise ValueError(f"Unsupported extraction_mode: {extraction_mode!r}")
+        self.extraction_mode = extraction_mode
+        self.include_associative_mentions = include_associative_mentions
         self.graph: nx.MultiDiGraph = nx.MultiDiGraph()
         # normalized surface form -> set of candidate entity_ids (len > 1 means ambiguous)
         self._surface_index: dict[str, set[str]] = {}
@@ -416,6 +569,7 @@ class KnowledgeGraph:
         source_chunk_ids: Sequence[str],
         *,
         confidence: float = 1.0,
+        edge_kind: str = "explicit",
         doc_ids: dict[str, str] | None = None,
         doc_versions: dict[str, int] | None = None,
     ) -> None:
@@ -436,6 +590,8 @@ class KnowledgeGraph:
             merged = sorted(set(data["source_chunk_ids"]) | chunk_set)
             data["source_chunk_ids"] = tuple(merged)
             data["confidence"] = max(float(data["confidence"]), float(confidence))
+            if edge_kind == "explicit":
+                data["edge_kind"] = "explicit"
         else:
             self.graph.add_edge(
                 source_entity_id,
@@ -444,6 +600,7 @@ class KnowledgeGraph:
                 relation=relation,
                 source_chunk_ids=tuple(sorted(chunk_set)),
                 confidence=float(confidence),
+                edge_kind=edge_kind,
             )
         edge_key = (source_entity_id, target_entity_id, relation)
         for cid in chunk_set:
@@ -496,6 +653,16 @@ class KnowledgeGraph:
             )
         return edges
 
+    def edge_kind_counts(self) -> dict[str, int]:
+        explicit = 0
+        associative = 0
+        for _, _, _, data in self.graph.edges(keys=True, data=True):
+            if data.get("edge_kind", "explicit") == "associative":
+                associative += 1
+            else:
+                explicit += 1
+        return {"explicit": explicit, "associative": associative}
+
     def add_chunks(self, chunks: Sequence[Chunk]) -> dict[str, int]:
         """Extract entities/relationships deterministically from chunks with provenance."""
         edges_added = 0
@@ -505,8 +672,12 @@ class KnowledgeGraph:
             if isinstance(doc_ver, int):
                 self._chunk_versions[chunk.chunk_id] = doc_ver
 
-            triples = _extract_triples_from_text(chunk.text)
-            for subj_name, relation, obj_name, confidence in triples:
+            triples = _extract_triples_from_text(chunk.text, mode=self.extraction_mode)
+            if self.include_associative_mentions:
+                title = str(chunk.section or chunk.metadata.get("orig_title") or chunk.metadata.get("title") or "")
+                triples.extend(_extract_associative_mentions(title, chunk.text))
+
+            for subj_name, relation, obj_name, confidence, edge_kind in triples:
                 src_id = self.add_entity(subj_name)
                 dst_id = self.add_entity(obj_name)
                 had_edge = self.graph.has_edge(src_id, dst_id, key=relation)
@@ -516,6 +687,7 @@ class KnowledgeGraph:
                     dst_id,
                     [chunk.chunk_id],
                     confidence=confidence,
+                    edge_kind=edge_kind,
                     doc_ids={chunk.chunk_id: chunk.doc_id},
                     doc_versions={chunk.chunk_id: doc_ver} if isinstance(doc_ver, int) else None,
                 )

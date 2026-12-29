@@ -1,6 +1,6 @@
 # Adaptive Hybrid GraphRAG Engine
 
-Status: **M5 complete (reproducible BEIR SciFact, HotpotQA distractor, and supplemental technical benchmark suite comparing B1–B6 with strict top-k vs expanded-context metrics, bounded batch indexing, and persisted artifacts).** Ablations (M6) and final docs/UI polish (M7) are not implemented yet.
+Status: **M6 complete (configurable graph extractor comparison separating explicit vs associative edges, A0–A8 ablations with paired bootstrap 95% CIs, and verified component trade-offs).** Final documentation/cleanup (M7) pending.
 
 ## Problem and Goal
 Fixed retrieval strategies miss exact identifiers, paraphrases, or connected multi-hop evidence, or perform unnecessary work on simple queries. This project builds a CPU-first, budget-aware retrieval engine combining SQLite FTS5/BM25, compact dense embeddings, and bounded knowledge-graph traversal with evidence-based escalation and verifiable citations (or abstention).
@@ -77,6 +77,11 @@ $env:HF_HUB_OFFLINE="1"
 # HotpotQA dev_distractor (pooled sampled distractor corpus, 80 sampled -> 56 test queries)
 $env:HF_HUB_OFFLINE="1"
 .venv\Scripts\python.exe -m benchmarks.run_eval --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --batch-size 32 --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m5v2_hotpot_pilot
+
+# M6: graph extraction comparison + A0-A8 ablations with paired bootstrap 95% CIs
+$env:HF_HUB_OFFLINE="1"
+.venv\Scripts\python.exe -m benchmarks.m6_ablations --dataset beir_scifact --data-path data/scifact --split test --sample-size 300 --max-corpus-docs 900 --seed 42 --val-fraction 0.3 --top-k 5 --index-dir artifacts/indexes/scifact_stagec_900 --out-dir artifacts/m6_scifact_ablation_strict
+.venv\Scripts\python.exe -m benchmarks.m6_ablations --dataset hotpotqa --data-path data/hotpot_dev_distractor_v1.json --split test --sample-size 80 --seed 42 --val-fraction 0.3 --top-k 5 --graph-mode extended_rules --include-mentions --index-dir artifacts/indexes/hotpot_pilot_80 --out-dir artifacts/m6_hotpot_ablation_ext
 ```
 
 **Important M5 Benchmark Limitations:**
